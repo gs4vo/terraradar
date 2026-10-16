@@ -1,0 +1,23 @@
+FROM node:24-alpine AS deps
+WORKDIR /app
+COPY package*.json ./
+COPY apps/backend/package.json apps/backend/package.json
+COPY apps/frontend/package.json apps/frontend/package.json
+RUN npm ci
+
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+ARG VITE_API_BASE_URL=/api
+ARG VITE_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/dark
+ARG VITE_MAP_PROJECTION=mercator
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+ENV VITE_MAP_STYLE_URL=$VITE_MAP_STYLE_URL
+ENV VITE_MAP_PROJECTION=$VITE_MAP_PROJECTION
+RUN npm run build -w @world-monitor/frontend
+
+FROM caddy:2-alpine AS runtime
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/apps/frontend/dist /srv
+EXPOSE 80 443

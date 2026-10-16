@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+**/dist
+coverage
+.git
+.env
+.env.local
+.env.*.local
+.env.vps
+.DS_Store
+*.tsbuildinfo
+npm-debug.log*
