@@ -121,15 +121,12 @@ ensure_env() {
   [[ -f "$ENV_FILE" ]] || die "Arquivo .env.vps não encontrado. Execute './deploy-vps.sh init' primeiro."
   chmod 600 "$ENV_FILE"
 
-  local domain email user_agent
+  local domain user_agent
   domain="$(env_value TERRA_RADAR_DOMAIN)"
-  email="$(env_value ACME_EMAIL)"
   user_agent="$(env_value NOMINATIM_USER_AGENT)"
 
   validate_domain "$domain"
-  validate_email "$email"
   [[ "$domain" != "terraradar.exemplo.com" ]] || die "Substitua o domínio de exemplo em .env.vps."
-  [[ "$email" != "contato@exemplo.com" ]] || die "Substitua o e-mail de exemplo em .env.vps."
   [[ -n "$user_agent" && "$user_agent" == *"@"* ]] || die "NOMINATIM_USER_AGENT precisa incluir um e-mail de contato."
 }
 
@@ -148,21 +145,39 @@ init_env() {
 
   if [[ -n "$email" ]]; then
     validate_email "$email"
-    set_env_value ACME_EMAIL "$email"
     set_env_value NOMINATIM_USER_AGENT "TerraRadar/1.0-$email"
   fi
 
   info "Arquivo .env.vps criado."
   if [[ -z "$domain" || -z "$email" ]]; then
-    warn "Edite .env.vps e informe TERRA_RADAR_DOMAIN e ACME_EMAIL antes do deploy."
+    warn "Edite .env.vps e informe TERRA_RADAR_DOMAIN e NOMINATIM_USER_AGENT antes do deploy."
   else
     info "Configuração inicial preenchida para $domain."
+  fi
+}
+
+web_port() {
+  local port
+  port="$(env_value TERRA_RADAR_PORT)"
+  printf '%s' "${port:-8083}"
+}
+
+# Roda antes de mexer nos containers: com a porta ocupada, o site atual continua no ar.
+check_port() {
+  local port owner
+  port="$(web_port)"
+  owner="$(docker ps --filter "publish=$port" --format '{{.Names}}' | head -n 1)"
+  [[ "$owner" == "$PROJECT_NAME-web-1" ]] && return 0
+  [[ -z "$owner" ]] || die "A porta $port já é usada pelo container '$owner'. Escolha outra em TERRA_RADAR_PORT (.env.vps) e no proxy_pass do Nginx."
+  if command -v ss >/dev/null 2>&1 && ss -lntH | awk '{print $4}' | grep -Eq ":$port$"; then
+    die "A porta $port já é usada por outro programa. Escolha outra em TERRA_RADAR_PORT (.env.vps) e no proxy_pass do Nginx."
   fi
 }
 
 deploy() {
   require_docker
   ensure_env
+  check_port
   info "Validando a configuração do Docker Compose..."
   compose config --quiet
   info "Construindo as imagens de produção..."
@@ -170,6 +185,7 @@ deploy() {
   info "Iniciando o Terra Radar..."
   compose up --detach --remove-orphans
   wait_for_backend
+  compose exec --no-TTY web wget -q -O /dev/null http://127.0.0.1/ || die "O site não respondeu. Consulte './deploy-vps.sh logs web'."
   show_access_hint
 }
 
@@ -202,7 +218,7 @@ show_access_hint() {
   local domain
   domain="$(env_value TERRA_RADAR_DOMAIN)"
   info "Deploy concluído. Acesse: https://$domain"
-  printf '%s\n' "Configure o DNS do domínio para o IP público desta VPS, se ainda não fez isso."
+  info "O Nginx precisa repassar o domínio para http://127.0.0.1:$(web_port)."
 }
 
 doctor() {
@@ -221,13 +237,8 @@ doctor() {
     warn "O DNS de $domain ainda não aponta para um endereço acessível."
   fi
 
-  if command -v ss >/dev/null 2>&1; then
-    if ss -lnt | awk '{print $4}' | grep -Eq '(^|:)(80|443)$'; then
-      warn "As portas 80 ou 443 já estão em uso. Pare Apache, Nginx ou outro proxy antes do deploy."
-    else
-      info "Portas 80 e 443 disponíveis."
-    fi
-  fi
+  check_port
+  info "Porta $(web_port) disponível para o Terra Radar."
 }
 
 main() {

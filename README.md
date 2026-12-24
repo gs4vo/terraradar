@@ -35,6 +35,8 @@ npm run typecheck && npm run lint && npm test && npm run build
 
 ## Publicar na VPS
 
+O Nginx da VPS recebe as visitas, cuida do HTTPS e repassa para `http://127.0.0.1:8083`, onde fica o Terra Radar (a porta muda em `TERRA_RADAR_PORT`, no `.env.vps`).
+
 Primeira vez, em um Linux com Docker e o domínio apontando para o servidor:
 
 ```bash

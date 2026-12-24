@@ -62,7 +62,7 @@ O arquivo `public/sw.js` guarda o app; a última previsão de até 8 cidades e o
 | Variável | Para quê |
 | --- | --- |
 | `TERRA_RADAR_DOMAIN` | Domínio do site |
-| `ACME_EMAIL` | Avisos do certificado HTTPS |
+| `TERRA_RADAR_PORT` | Porta interna que o Nginx usa no `proxy_pass` (padrão 8083) |
 | `NOMINATIM_USER_AGENT` | Identificação exigida pelo OpenStreetMap, com um e-mail de contato |
 
 Variáveis antigas que ainda estejam no arquivo são ignoradas.

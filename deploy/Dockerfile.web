@@ -16,4 +16,4 @@ RUN npm run build -w @world-monitor/frontend
 FROM caddy:2-alpine AS runtime
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/apps/frontend/dist /srv
-EXPOSE 80 443
+EXPOSE 80

@@ -1,12 +1,13 @@
 {
-	email {$ACME_EMAIL}
+	# O HTTPS é do Nginx da VPS, que fica na frente.
+	auto_https off
 	servers {
-		# Há um Nginx na frente: sem isto, o limite de acessos contaria todos os visitantes como um só.
+		# Sem isto, o limite de acessos contaria todos os visitantes como um só.
 		trusted_proxies static private_ranges
 	}
 }
 
-{$TERRA_RADAR_DOMAIN} {
+:80 {
 	encode zstd gzip
 
 	header {
