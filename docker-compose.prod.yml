@@ -25,6 +25,10 @@ services:
       REDIS_URL: redis://redis:6379
       CORS_ORIGIN: https://${TERRA_RADAR_DOMAIN}
       NOMINATIM_USER_AGENT: ${NOMINATIM_USER_AGENT}
+      DATA_DIR: /data
+    # Quem pediu notificações. Sem este volume, as inscrições se perderiam a cada atualização.
+    volumes:
+      - app_data:/data
     expose:
       - "3000"
     depends_on:
@@ -51,4 +55,5 @@ services:
     restart: unless-stopped
 
 volumes:
+  app_data:
   redis_data:

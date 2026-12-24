@@ -66,3 +66,28 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(openAsset(request));
   }
 });
+
+self.addEventListener("push", (event) => {
+  const message = event.data?.json() ?? {};
+  event.waitUntil(
+    self.registration.showNotification(message.title ?? "Terra Radar", {
+      body: message.body,
+      tag: message.tag,
+      renotify: Boolean(message.tag),
+      icon: "/icon-192.png",
+      badge: "/badge.png",
+      lang: "pt-BR"
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      if (!open) return self.clients.openWindow("/");
+      return open.focus();
+    })()
+  );
+});

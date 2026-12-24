@@ -5,6 +5,7 @@ import { OpenMeteoProvider } from "./open-meteo.provider";
 
 @Module({
   controllers: [ForecastController],
-  providers: [ForecastService, OpenMeteoProvider]
+  providers: [ForecastService, OpenMeteoProvider],
+  exports: [ForecastService]
 })
 export class ForecastModule {}

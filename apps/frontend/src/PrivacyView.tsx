@@ -25,11 +25,18 @@ export default function PrivacyView() {
         A cidade escolhida, as favoritas e as últimas previsões e eventos, para o app abrir na hora. Para apagar, limpe
         os dados do site no navegador.
       </p>
+      <h2>Notificações</h2>
+      <p>
+        Só existem se você ligar. Nesse caso, o servidor guarda a cidade escolhida, o que você quer receber e o endereço
+        que o seu navegador cria para o aparelho, sem nome nem conta. As mensagens passam, criptografadas, pelo serviço
+        de notificações do navegador (Google, Apple, Mozilla ou Microsoft). Ao desligar, tudo isso é apagado.
+      </p>
       <h2>Quem mais participa</h2>
       <p>
         A previsão vem do Open-Meteo e os nomes de lugares, do OpenStreetMap: eles recebem o ponto aproximado pelo nosso
         servidor, sem saber quem pediu. Na tela Mundo, seu navegador baixa o mapa direto do OpenFreeMap, que vê seu
-        endereço de internet, como qualquer site que você visita.
+        endereço de internet, como qualquer site que você visita. O mesmo vale para o RainViewer, se você ligar o radar de
+        chuva.
       </p>
       <p>
         Como todo servidor, o nosso pode manter por um tempo registros técnicos de acesso, usados apenas para segurança e

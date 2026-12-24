@@ -1,0 +1,101 @@
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.pill {
+  display: inline-grid;
+  place-items: center;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 23px;
+  background: var(--yellow);
+  color: #1b1d4a;
+  font-weight: 700;
+  text-decoration: none;
+}
+.pill:disabled {
+  opacity: 0.6;
+}
+.pill.quiet {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+}
+.sky-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.share-button {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+.share-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.share-dialog {
+  color: var(--ink);
+  cursor: auto;
+}
+.share-dialog .city-dialog-content {
+  height: auto;
+  max-height: calc(100dvh - 48px);
+  padding-bottom: 20px;
+}
+.share-preview {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  margin-top: 8px;
+}
+.share-preview img {
+  max-width: 100%;
+  max-height: calc(100dvh - 210px);
+  border-radius: 16px;
+}
+.tonight > div {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  gap: 16px;
+  align-items: center;
+  margin-top: 16px;
+}
+.tonight svg {
+  width: 46px;
+}
+.tonight p {
+  line-height: 1.4;
+}
+.tonight b {
+  display: block;
+  font-size: 18px;
+}
+.notifications > p {
+  margin-top: 3px;
+}
+.notifications label {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 14px;
+  align-items: center;
+  min-height: 56px;
+  padding: 6px 0;
+  font-weight: 600;
+}
+.notifications input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--yellow);
+}
+.notifications small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+}

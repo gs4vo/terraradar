@@ -62,6 +62,8 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Enchentes e secas | [GDACS](https://www.gdacs.org/) (ONU e Comissão Europeia) |
 | Tsunamis, aurora e tempestade solar | [NOAA](https://www.noaa.gov/) |
 | Rota da Estação Espacial | [NASA](https://www.nasa.gov/) |
+| Qualidade do ar | Copernicus (CAMS), pelo Open-Meteo |
+| Radar de chuva | [RainViewer](https://www.rainviewer.com/): gratuito para sites pequenos e sem fins comerciais, com crédito |
 | Nome da cidade pela localização | Nominatim / OpenStreetMap |
 | Terremotos | USGS |
 | Ciclones, vulcões e incêndios | NASA EONET |

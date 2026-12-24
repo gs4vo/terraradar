@@ -46,6 +46,16 @@ export interface StationPoint {
   speedKmh: number;
 }
 
+/** Uma passagem da Estação Espacial visível a olho nu. */
+export interface StationPass {
+  starts: string;
+  ends: string;
+  /** Altura máxima no céu, em graus: 0 é o horizonte e 90 é bem em cima. */
+  height: number;
+  from: string;
+  to: string;
+}
+
 export interface SkySnapshot {
   aurora: Aurora | null;
   station: StationPoint[];

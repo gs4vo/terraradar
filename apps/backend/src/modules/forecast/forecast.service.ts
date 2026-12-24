@@ -18,7 +18,7 @@ export class ForecastService {
     const latitude = Number(lat.toFixed(2));
     const longitude = Number(lon.toFixed(2));
     return this.cache.staleWhileRevalidate(
-      `forecast:v3:${latitude}:${longitude}`,
+      `forecast:v4:${latitude}:${longitude}`,
       FRESH_SECONDS,
       STALE_SECONDS,
       () => this.provider.getForecast(latitude, longitude)

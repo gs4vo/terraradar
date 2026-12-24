@@ -13,6 +13,8 @@ celular ── Nginx ── Caddy ─┬─ site (React)
 
 Não há banco de dados nem contas. O Redis só guarda respostas por um tempo; sem ele, o backend usa a própria memória.
 
+A exceção são as notificações: quem liga fica no arquivo `notifications.json`, no volume `app_data` do Docker (variável `DATA_DIR`). Ele também tem as chaves de envio, criadas sozinhas na primeira vez. Não apague esse volume: os aparelhos só voltariam a receber depois de abrir o app de novo.
+
 ## Backend (`apps/backend/src`)
 
 | Rota | O que devolve |
@@ -23,6 +25,8 @@ Não há banco de dados nem contas. O Redis só guarda respostas por um tempo; s
 | `GET /api/alerts?lat&lon` | Avisos do INMET que valem para um ponto do Brasil |
 | `GET /api/world` | Todos os eventos do mundo e a situação de cada fonte |
 | `GET /api/world/sky` | Aurora, tempestade solar e a rota da Estação Espacial nas próximas 4 horas |
+| `GET /api/world/passes?lat&lon` | Próximas passagens visíveis da Estação Espacial em um lugar |
+| `GET /api/notifications/key`, `PUT /api/notifications`, `POST /api/notifications/off` | Ligar e desligar as notificações de um aparelho |
 | `GET /api/health` | Se o servidor está de pé |
 
 - **Resposta rápida**: `common/cache/cache.service.ts` devolve o que tem guardado e atualiza por trás. Pedidos iguais ao mesmo tempo viram uma consulta só.
@@ -57,6 +61,8 @@ A cena:
 - **Nova data especial**: a regra vai em `occasionAt` (`scene/occasions.ts`) e o desenho em `drawFestive` (`scene/festive.ts`).
 - **Imagem que aparece ao compartilhar o link**: `apps/frontend/public/preview.jpg` (1200 x 630).
 - **Novo tipo de evento no mapa**: acrescente a fonte em `modules/world` (backend) e o nome, a cor e o ícone em `KINDS` (`lib/worldEvents.ts`). O botão aparece sozinho quando houver algum.
+- **Quando notificar**: horários e gravidade mínima estão no começo de `modules/notifications/notifications.service.ts`; os textos, em `messages.ts`.
+- **Imagem de compartilhar o tempo**: `scene/postcard.ts`.
 - **Cores do mapa**: `world/mapStyle.ts`.
 
 ## Funcionamento sem internet

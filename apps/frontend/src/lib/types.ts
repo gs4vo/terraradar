@@ -55,6 +55,8 @@ export interface Forecast {
   elevation: number;
   coastal: boolean;
   now: CurrentWeather;
+  /** Índice de qualidade do ar, de 0 a 500. */
+  air?: number;
   hours: HourForecast[];
   days: DayForecast[];
 }
@@ -111,6 +113,15 @@ export interface StationPoint {
   latitude: number;
   altitudeKm: number;
   speedKmh: number;
+}
+
+export interface StationPass {
+  starts: string;
+  ends: string;
+  /** Altura máxima em graus: 90 é bem em cima. */
+  height: number;
+  from: string;
+  to: string;
 }
 
 export interface Aurora {

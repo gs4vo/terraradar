@@ -42,6 +42,8 @@ export interface Forecast {
     code: number;
     isDay: boolean;
   };
+  /** Índice de qualidade do ar (escala dos Estados Unidos, 0 a 500). Ausente se a fonte falhar. */
+  air?: number;
   hours: HourForecast[];
   days: DayForecast[];
 }

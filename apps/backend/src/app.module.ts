@@ -8,6 +8,7 @@ import { InfraModule } from "./common/infra.module";
 import { AlertsModule } from "./modules/alerts/alerts.module";
 import { CitiesModule } from "./modules/cities/cities.module";
 import { ForecastModule } from "./modules/forecast/forecast.module";
+import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { WorldModule } from "./modules/world/world.module";
 
 @Module({
@@ -23,7 +24,8 @@ import { WorldModule } from "./modules/world/world.module";
     AlertsModule,
     ForecastModule,
     CitiesModule,
-    WorldModule
+    WorldModule,
+    NotificationsModule
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }]

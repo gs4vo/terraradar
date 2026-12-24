@@ -1,13 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchSky, fetchWorld } from "../lib/api";
+import { defaultCity } from "../lib/cities";
+import { fetchRadar } from "../lib/radar";
 import { readStored, writeStored } from "../lib/storage";
-import { WorldEventKind, WorldSnapshot } from "../lib/types";
+import { City, WorldEventKind, WorldSnapshot } from "../lib/types";
 import { useSlot } from "../lib/useSlot";
 import { ago, EventFilter, isInPeriod, KINDS, Period, sortEvents, stamp, subtitle } from "../lib/worldEvents";
 import { EventBadge } from "./EventBadge";
 import { EventDetail } from "./EventDetail";
 import { HALF_FRACTION, isWide, PANEL_WIDTH, PEEK_HEIGHT, SheetState } from "./panel";
+import { RadarBar } from "./RadarBar";
 import { Sheet } from "./Sheet";
 import { StationDetail } from "./StationDetail";
 import { LayerId, Padding, Projection, STATION_ID, WorldMap } from "./WorldMap";
@@ -56,6 +59,15 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     staleTime: 5 * MINUTE,
     refetchInterval: 10 * MINUTE,
     enabled: !hidden
+  });
+
+  const [radarOn, setRadarOn] = useState(false);
+  const { data: radar, isError: radarFailed } = useQuery({
+    queryKey: ["radar"],
+    queryFn: ({ signal }) => fetchRadar(signal),
+    staleTime: 5 * MINUTE,
+    refetchInterval: 5 * MINUTE,
+    enabled: radarOn && !hidden
   });
 
   const [filter, setFilter] = useState<EventFilter>("all");
@@ -112,6 +124,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   useEffect(() => {
     if (sky) mapRef.current?.setSky(sky);
   }, [sky]);
+  useEffect(() => mapRef.current?.setRadar(radarOn ? radar : undefined), [radarOn, radar]);
   useEffect(() => mapRef.current?.setProjection(projection), [projection]);
   useEffect(() => {
     LAYER_LABELS.forEach(([layer]) => mapRef.current?.setLayer(layer, layers[layer]));
@@ -130,6 +143,16 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     const target = eventsRef.current.find((event) => event.id === selectedId);
     if (target) mapRef.current?.flyTo(target, padding("half"));
   }, [selectedId]);
+
+  const showFrame = useCallback((index: number) => mapRef.current?.showRadarFrame(index), []);
+  const toggleRadar = () => {
+    setRadarOn(!radarOn);
+    if (radarOn) return;
+    setSelectedId(undefined);
+    setSheet("peek");
+    const { longitude, latitude } = readStored<City>("city") ?? defaultCity();
+    mapRef.current?.flyToPlace(longitude, latitude, padding("peek"));
+  };
 
   const showWorld = () => {
     setSelectedId(undefined);
@@ -153,6 +176,12 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
       <div className="world-top">
         <div className="chips" role="group" aria-label="Tipo de evento">
+          <button type="button" className="radar-chip" aria-pressed={radarOn} onClick={toggleRadar}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 15a4.5 4.5 0 0 1 .5-9A5.5 5.5 0 0 1 18 8a3.5 3.5 0 0 1 0 7M8 18l-1 3M12.5 15l-1.5 6M17 18l-1 3" />
+            </svg>
+            Radar de chuva
+          </button>
           {FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
             <button
               key={option}
@@ -169,6 +198,9 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             </button>
           ))}
         </div>
+        {radarOn && (
+          <RadarBar radar={radar} failed={radarFailed} now={now} onFrame={showFrame} onPreload={async () => mapRef.current?.preloadRadar()} />
+        )}
       </div>
 
       <div className="map-tools">

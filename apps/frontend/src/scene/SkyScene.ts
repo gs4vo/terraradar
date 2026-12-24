@@ -1,4 +1,5 @@
 import { HOURS_SHOWN, hourOf } from "../lib/forecast";
+import { moonAt, moonPath } from "../lib/moon";
 import { clamp, prefersReducedMotion } from "../lib/math";
 import { Forecast } from "../lib/types";
 import { drawAmbient } from "./ambient";
@@ -8,6 +9,11 @@ import { drawLandscape, LandscapeId, random } from "./landscapes";
 import { occasionAt } from "./occasions";
 import { skyAt, SkyState } from "./sky";
 import { landscapeBox, Street } from "./street";
+
+export interface Place {
+  inBrazil: boolean;
+  southern: boolean;
+}
 
 const LAST = HOURS_SHOWN - 1;
 const FULL_DAY_MS = 9600;
@@ -38,7 +44,7 @@ interface Geometry {
 export class SkyScene {
   private forecast?: Forecast;
   private landscape: LandscapeId = "interior";
-  private inBrazil = false;
+  private place: Place = { inBrazil: true, southern: true };
   private geometry?: Geometry;
   private state?: SkyState;
   private streetLife?: Street;
@@ -76,10 +82,10 @@ export class SkyScene {
     cancelAnimationFrame(this.frame);
   }
 
-  setForecast(forecast: Forecast, landscape: LandscapeId, inBrazil: boolean, reset: boolean): void {
+  setForecast(forecast: Forecast, landscape: LandscapeId, place: Place, reset: boolean): void {
     this.forecast = forecast;
     this.landscape = landscape;
-    this.inBrazil = inBrazil;
+    this.place = place;
     if (reset) {
       cancelAnimationFrame(this.animation);
       this.playing = false;
@@ -175,7 +181,7 @@ export class SkyScene {
         return `<circle${twinkle} cx="${Math.round(next() * width)}" cy="${Math.round(next() * height * 0.6)}" r="${(0.6 + next()).toFixed(1)}" fill="#fff" opacity="${(0.4 + next() * 0.6).toFixed(1)}"/>`;
       }).join("")}<path class="shooting" d="M${width * 0.92} ${height * 0.16}l46-23" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
       <g data-part="sun"><circle class="halo" r="62" fill="#fff0b0" opacity=".3"/><circle r="36" fill="#ffd257"/></g>
-      <g data-part="moon"><circle r="33" fill="#fff0c4"/><path d="M0-33a33 33 0 0 1 0 66 44 44 0 0 0 0-66z" fill="#e3c98f" opacity=".6"/></g>
+      <g data-part="moon"><circle r="33" fill="#fff0c4" opacity=".14"/><path d="${moonPath(moonAt(Date.now()), this.place.southern, 33)}" fill="#fff0c4"/></g>
       <g data-part="clouds">${clouds.map(([x, y, size]) => cloud(width * x, y, size * (wide ? 1.35 : 1))).join("")}</g>
       <g class="birds" style="--span:${width + 90}px">${[0, -17].map((delay, row) => flock(height * (0.52 + row * 0.07), delay, 4 - row)).join("")}</g>
       <path class="far" opacity=".55" d="M0 ${height - 190}C${width * 0.15} ${height - 240} ${width * 0.3} ${height - 225} ${width * 0.45} ${height - 195}S${width * 0.8} ${height - 245} ${width} ${height - 200}V${height}H0z"/>
@@ -285,7 +291,7 @@ export class SkyScene {
     g.lineCap = g.lineJoin = "round";
     const sky = this.state!;
     const roadY = (x: number) => this.ridgeY(clamp(((x - padding) / (width - 2 * padding)) * LAST, 0, LAST));
-    const occasion = occasionAt(this.forecast!.hours[Math.round(this.time)]!.time, this.inBrazil);
+    const occasion = occasionAt(this.forecast!.hours[Math.round(this.time)]!.time, this.place.inBrazil);
     drawFestive(g, occasion, { width, height, roadY, night: sky.night, seconds, wet: sky.rain || sky.snow });
     this.streetLife!.draw(g, {
       width,

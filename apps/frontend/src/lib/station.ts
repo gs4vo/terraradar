@@ -1,4 +1,5 @@
-import { StationPoint } from "./types";
+import { dayLabel } from "./forecast";
+import { Forecast, StationPass, StationPoint } from "./types";
 
 const RAD = Math.PI / 180;
 type Vector = [number, number, number];
@@ -47,4 +48,16 @@ export function nextLap(points: StationPoint[], now: number): Array<[number, num
     path.push([longitude, point.latitude]);
   }
   return path;
+}
+
+/** "Passa hoje às 19h12, por 4 min. Aparece no sudoeste…", no relógio da cidade. */
+export function passSentence(pass: StationPass, forecast: Pick<Forecast, "utcOffsetSeconds" | "hours">, now: number): string {
+  const local = (time: number) => new Date(time + forecast.utcOffsetSeconds * 1000).toISOString();
+  const starts = local(Date.parse(pass.starts));
+  const minutes = Math.max(1, Math.round((Date.parse(pass.ends) - Date.parse(pass.starts)) / 60_000));
+  const day = dayLabel(starts, local(now)).toLowerCase();
+  const height = pass.height >= 65 ? "passa quase em cima de você" : pass.height >= 40 ? "chega à metade da altura do céu" : "passa baixa";
+  const clouds = forecast.hours.find((hour) => hour.time.slice(0, 13) === starts.slice(0, 13))?.cloudCover ?? 0;
+  const sentence = `Passa ${day} às ${Number(starts.slice(11, 13))}h${starts.slice(14, 16)}, por ${minutes} min, como uma estrela brilhante e rápida. Aparece no ${pass.from} e ${height}.`;
+  return clouds >= 70 ? `${sentence} Mas o céu deve estar nublado.` : sentence;
 }

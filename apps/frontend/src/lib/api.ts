@@ -1,4 +1,4 @@
-import { AlertsResponse, City, Forecast, SkySnapshot, WorldSnapshot } from "./types";
+import { AlertsResponse, City, Forecast, SkySnapshot, StationPass, WorldSnapshot } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
 
@@ -28,3 +28,29 @@ export const cityAt = (latitude: number, longitude: number) =>
 export const fetchWorld = (signal?: AbortSignal) => get<WorldSnapshot>("/world", {}, signal);
 
 export const fetchSky = (signal?: AbortSignal) => get<SkySnapshot>("/world/sky", {}, signal);
+
+export const fetchPasses = (city: Pick<City, "latitude" | "longitude">, signal?: AbortSignal) =>
+  get<StationPass[]>("/world/passes", { lat: roundCoordinate(city.latitude), lon: roundCoordinate(city.longitude) }, signal);
+
+export const fetchPushKey = () => get<{ publicKey: string }>("/notifications/key");
+
+export interface PushSubscriptionBody {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  city: Pick<City, "name" | "latitude" | "longitude">;
+  rain: boolean;
+  alerts: boolean;
+}
+
+async function post(path: string, method: "PUT" | "POST", body: unknown): Promise<void> {
+  const response = await fetch(BASE + path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!response.ok) throw new Error(`A API respondeu ${response.status}`);
+}
+
+export const saveSubscription = ({ city, ...body }: PushSubscriptionBody) =>
+  post("/notifications", "PUT", {
+    ...body,
+    city: { ...city, latitude: roundCoordinate(city.latitude), longitude: roundCoordinate(city.longitude) }
+  });
+
+export const removeSubscription = (endpoint: string) => post("/notifications/off", "POST", { endpoint });

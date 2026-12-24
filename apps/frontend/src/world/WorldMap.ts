@@ -3,11 +3,12 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection } from "geojson";
 import { prefersReducedMotion } from "../lib/math";
+import { Radar } from "../lib/radar";
 import { nextLap, stationAt } from "../lib/station";
 import { Aurora, SkySnapshot, StationPoint, WorldEvent } from "../lib/types";
 import { eventColor, importance, isActive, KINDS, magnitudeText } from "../lib/worldEvents";
 import { auroraImage, MAX_LATITUDE } from "./aurora";
-import { EMPTY, mapStyle } from "./mapStyle";
+import { ALERT_OPACITY, EMPTY, mapStyle } from "./mapStyle";
 import { nightSide } from "./night";
 
 setWorkerUrl(workerUrl);
@@ -15,6 +16,11 @@ setWorkerUrl(workerUrl);
 const DAY = 86_400_000;
 const NIGHT_REFRESH = 60_000;
 const STATION_REFRESH = 1000;
+const RADAR_OPACITY = 0.85;
+/** Em telas grandes, imagens esticadas: em tamanho normal, o filme passaria do limite de 100 por minuto. */
+const RADAR_TILE_SIZE = innerWidth >= 820 ? 1024 : 512;
+/** Mais perto que isso o RainViewer não tem imagem: o mapa amplia a última. */
+const RADAR_MAX_ZOOM = 7;
 const TAP_TOLERANCE = 14;
 
 /** Escolher a estação funciona como escolher um evento, com este nome. */
@@ -59,6 +65,8 @@ export class WorldMap {
   private readonly stationTimer: number;
   private aurora?: Aurora;
   private station: StationPoint[] = [];
+  private radar?: Radar;
+  private radarFrame = 0;
   private ready = false;
   private events: WorldEvent[] = [];
   private selected?: WorldEvent;
@@ -89,6 +97,7 @@ export class WorldMap {
         this.ready = true;
         this.paint();
         this.paintSky();
+        this.paintRadar();
         (Object.keys(LAYERS) as LayerId[]).forEach((layer) => this.setLayer(layer, this.visible[layer]));
         handlers.onReady();
       });
@@ -150,6 +159,38 @@ export class WorldMap {
     this.aurora = sky.aurora ?? undefined;
     this.station = sky.station;
     this.paintSky();
+  }
+
+  setRadar(radar?: Radar): void {
+    if (radar === this.radar) return;
+    this.removeRadar();
+    this.radar = radar;
+    this.radarFrame = (radar?.frames.length ?? 1) - 1;
+    // As áreas coloridas dos avisos esconderiam a chuva: com o radar fica só o contorno delas.
+    if (this.ready) this.map.setPaintProperty("alert-fill", "fill-opacity", radar ? 0 : ALERT_OPACITY);
+    // No meio de um voo, cada parada baixaria imagens à toa.
+    if (this.ready && this.map.isMoving()) void this.map.once("moveend").then(() => this.paintRadar());
+    else this.paintRadar();
+  }
+
+  showRadarFrame(index: number): void {
+    this.radarFrame = index;
+    if (!this.radar || !this.ready || !this.map.getSource("radar-coverage")) return;
+    this.addRadarFrame(index);
+    this.radar.frames.forEach((_, i) => {
+      if (this.map.getLayer(`radar-${i}`)) this.map.setPaintProperty(`radar-${i}`, "raster-opacity", i === index ? RADAR_OPACITY : 0);
+    });
+  }
+
+  /** Baixa todas as imagens antes de começar o filme, para ele não piscar. */
+  async preloadRadar(): Promise<void> {
+    if (!this.radar || !this.ready) return;
+    this.radar.frames.forEach((_, index) => this.addRadarFrame(index));
+    await Promise.race([this.map.once("idle"), new Promise((resolve) => setTimeout(resolve, 8000))]);
+  }
+
+  flyToPlace(longitude: number, latitude: number, padding: Padding): void {
+    this.map.flyTo({ center: [longitude, latitude], zoom: 4.6, padding, duration: prefersReducedMotion() ? 0 : 1800 });
   }
 
   flyToStation(padding: Padding): void {
@@ -306,6 +347,35 @@ export class WorldMap {
       },
       "alert-fill"
     );
+  }
+
+  private paintRadar(): void {
+    if (!this.radar || !this.ready || this.map.getSource("radar-coverage")) return;
+    this.map.addSource("radar-coverage", { type: "raster", tiles: [this.radar.coverage], tileSize: 1024, maxzoom: 5 });
+    this.map.addLayer(
+      { id: "radar-coverage", type: "raster", source: "radar-coverage", paint: { "raster-opacity": 0.16 } },
+      "alert-fill"
+    );
+    this.showRadarFrame(this.radarFrame);
+  }
+
+  private addRadarFrame(index: number): void {
+    const id = `radar-${index}`;
+    const frame = this.radar?.frames[index];
+    if (!frame || this.map.getSource(id)) return;
+    this.map.addSource(id, { type: "raster", tiles: [frame.tiles], tileSize: RADAR_TILE_SIZE, maxzoom: RADAR_MAX_ZOOM });
+    this.map.addLayer(
+      { id, type: "raster", source: id, paint: { "raster-opacity": 0, "raster-opacity-transition": { duration: 0 }, "raster-fade-duration": 0 } },
+      "plates"
+    );
+  }
+
+  private removeRadar(): void {
+    if (!this.ready || !this.radar) return;
+    ["radar-coverage", ...this.radar.frames.map((_, index) => `radar-${index}`)].forEach((id) => {
+      if (this.map.getLayer(id)) this.map.removeLayer(id);
+      if (this.map.getSource(id)) this.map.removeSource(id);
+    });
   }
 
   private paintStation(): void {

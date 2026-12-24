@@ -155,7 +155,7 @@ test("aurora separa os dois polos", () => {
 
 test("posição da Estação Espacial confere com um rastreador independente", () => {
   // Rota da NASA para 24/12/2026 01:24 UTC; posição do wheretheiss.at no mesmo instante.
-  const state = { time: Date.parse("2026-12-24T01:24:00Z"), position: [-1218.548, -6680.983, 51.704] as [number, number, number], speed: 7.667 };
+  const state = { time: Date.parse("2026-12-24T01:24:00Z"), position: [-1218.548, -6680.983, 51.704] as [number, number, number], velocity: [4.65432, -0.903897, -6.02492] as [number, number, number] };
   const { latitude, longitude, altitudeKm } = toGround(state);
   assert.ok(Math.abs(latitude - 0.494) < 0.2 && Math.abs(longitude - 146.342) < 0.2, `${latitude}, ${longitude}`);
   assert.equal(altitudeKm, 413);

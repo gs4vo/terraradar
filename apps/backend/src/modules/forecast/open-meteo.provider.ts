@@ -61,8 +61,22 @@ export class OpenMeteoProvider {
     url.searchParams.set("forecast_days", "8");
     url.searchParams.set("timezone", "auto");
 
-    const response = await this.http.getJson<OpenMeteoResponse>(url.toString(), { timeoutMs: 8000 });
-    return toForecast(response, distanceToCoastKm(latitude, longitude) <= COASTAL_KM);
+    const [response, air] = await Promise.all([
+      this.http.getJson<OpenMeteoResponse>(url.toString(), { timeoutMs: 8000 }),
+      this.getAir(latitude, longitude)
+    ]);
+    return { ...toForecast(response, distanceToCoastKm(latitude, longitude) <= COASTAL_KM), air };
+  }
+
+  /** O ar é um complemento: se a fonte demorar ou cair, a previsão sai sem ele. */
+  private async getAir(latitude: number, longitude: number): Promise<number | undefined> {
+    const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi`;
+    try {
+      const { current } = await this.http.getJson<OpenMeteoResponse>(url, { timeoutMs: 4000 });
+      return typeof current?.us_aqi === "number" ? Math.round(current.us_aqi) : undefined;
+    } catch {
+      return undefined;
+    }
   }
 }
 

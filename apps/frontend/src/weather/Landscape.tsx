@@ -1,10 +1,12 @@
+import { PostcardText } from "../scene/postcard";
+import { ShareDialog } from "./ShareDialog";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { dayLabel, HOURS_SHOWN, hourOf, rainSentence } from "../lib/forecast";
 import { City, Forecast } from "../lib/types";
 import { describe } from "../lib/weatherCode";
 import { pickLandscape } from "../scene/landscapes";
 import { skyAt } from "../scene/sky";
-import { SkyScene } from "../scene/SkyScene";
+import { Place, SkyScene } from "../scene/SkyScene";
 
 interface Reading {
   hour: number;
@@ -25,6 +27,8 @@ interface Props {
   ambientRef: React.RefObject<HTMLCanvasElement | null>;
 }
 
+const placeOf = (city: City): Place => ({ inBrazil: city.countryCode === "BR", southern: city.latitude < 0 });
+
 /** O cabeçalho vivo: o céu arrastável e a leitura da hora escolhida. */
 export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
   { city, forecast, status, onOpenCities, rootRef, ambientRef },
@@ -39,6 +43,7 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
   const forecastRef = useRef(forecast);
   const shownCity = useRef<string>(undefined);
   const [reading, setReading] = useState<Reading>({ hour: 0, temperature: 0, playing: false });
+  const [sharing, setSharing] = useState<{ hour: number; text: PostcardText }>();
   const [touched, setTouched] = useState(false);
 
   const onChange = useCallback((time: number, playing: boolean) => {
@@ -74,7 +79,7 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
   useEffect(() => {
     forecastRef.current = forecast;
     if (!forecast) return;
-    sceneRef.current?.setForecast(forecast, pickLandscape(city, forecast), city.countryCode === "BR", shownCity.current !== city.id);
+    sceneRef.current?.setForecast(forecast, pickLandscape(city, forecast), placeOf(city), shownCity.current !== city.id);
     shownCity.current = city.id;
   }, [city, forecast]);
 
@@ -125,12 +130,35 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
             </button>
           </h1>
           {forecast && (
+            <div className="sky-actions">
+            <button
+              type="button"
+              className="play-button share-button"
+              aria-label="Compartilhar uma imagem do tempo"
+              onClick={() =>
+                setSharing({
+                  hour: reading.hour,
+                  text: {
+                    city: city.name,
+                    when: isNow ? `${dayLabel(hour!.time, hour!.time)}, ${forecast.now.time.slice(11, 16)}` : when,
+                    temperature: `${isNow ? Math.round(forecast.now.temperature) : reading.temperature}°`,
+                    condition,
+                    sentence
+                  }
+                })
+              }
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 12v8.5h14V12" />
+              </svg>
+            </button>
             <button type="button" className="play-button" onClick={() => sceneRef.current?.togglePlay()}>
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 <path d={reading.playing ? "M4 2h3v12H4zM9 2h3v12H9z" : "M4 2l10 6-10 6z"} fill="currentColor" />
               </svg>
               {reading.playing ? "Pausar" : "Passar o dia"}
             </button>
+            </div>
           )}
         </div>
         {forecast ? (
@@ -147,6 +175,16 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
           </p>
         )}
       </div>
+      {sharing && forecast && (
+        <ShareDialog
+          forecast={forecast}
+          landscape={pickLandscape(city, forecast)}
+          place={placeOf(city)}
+          hour={sharing.hour}
+          text={sharing.text}
+          onClose={() => setSharing(undefined)}
+        />
+      )}
     </section>
   );
 });

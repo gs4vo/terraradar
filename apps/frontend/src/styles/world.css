@@ -351,3 +351,59 @@
 .event-detail .facts + p {
   margin-top: 16px;
 }
+.radar-chip svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.radar-bar {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 12px;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100% - 92px);
+  margin: 10px 16px 0;
+  padding: 8px 18px 8px 8px;
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 2px 8px #0003;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+.radar-bar button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: #1b1d4a;
+}
+.radar-bar svg {
+  width: 16px;
+  fill: currentColor;
+}
+.radar-bar b {
+  margin-right: 8px;
+}
+.radar-bar span,
+.radar-bar small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.radar-bar small {
+  display: block;
+}
+.radar-bar a {
+  color: inherit;
+}
+.radar-bar b,
+.radar-bar span,
+.radar-bar a {
+  white-space: nowrap;
+}

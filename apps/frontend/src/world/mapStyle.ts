@@ -4,6 +4,8 @@ import { nightSide } from "./night";
 
 export const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 
+export const ALERT_OPACITY: ExpressionSpecification = ["case", ["get", "selected"], 0.6, 0.42];
+
 const SEA = "#6db9de";
 const LAND = "#f4eedb";
 const REGULAR = ["Noto Sans Regular"];
@@ -148,7 +150,7 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
         id: "alert-fill",
         type: "fill",
         source: "alerts",
-        paint: { "fill-color": ["get", "color"], "fill-opacity": ["case", ["get", "selected"], 0.6, 0.42] }
+        paint: { "fill-color": ["get", "color"], "fill-opacity": ALERT_OPACITY }
       },
       {
         id: "alert-line",

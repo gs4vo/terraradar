@@ -1,7 +1,8 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { HttpClientService } from "../../common/http/http-client.service";
+import { visiblePasses } from "./passes";
 import { parseOrbit, stationTrack, StateVector } from "./station";
-import { Aurora, SkySnapshot } from "./world.types";
+import { Aurora, SkySnapshot, StationPass } from "./world.types";
 
 const AURORA_URL = "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json";
 const SCALES_URL = "https://services.swpc.noaa.gov/products/noaa-scales.json";
@@ -69,6 +70,10 @@ export class SkyService {
       6 * 60 * MINUTE,
       warn
     );
+  }
+
+  async getPasses(latitude: number, longitude: number): Promise<StationPass[]> {
+    return visiblePasses((await this.orbit.get()) ?? [], latitude, longitude, Date.now());
   }
 
   async getSnapshot(now = Date.now()): Promise<SkySnapshot> {

@@ -12,7 +12,9 @@ import { CityDialog } from "./CityDialog";
 import { Days } from "./Days";
 import { forecastQuery } from "./forecastQuery";
 import { Landscape, LandscapeHandle } from "./Landscape";
+import { Notifications } from "./Notifications";
 import { Today } from "./Today";
+import { Tonight } from "./Tonight";
 
 const QUARTER = 15 * 60_000;
 const WAVE =
@@ -99,12 +101,14 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
                 <h2>Hoje em detalhe</h2>
                 <Today forecast={forecast} />
               </section>
+              <Tonight city={city} forecast={forecast} now={slot} />
+              <Notifications city={city} />
             </div>
           )}
           <footer className="credits">
             {forecast && data && <p>Atualizado às {clock(data.fetchedAt)}. Horas no fuso de {city.name}.</p>}
             <p>
-              Previsão: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Avisos: INMET. Cidades: IBGE, GeoNames e OpenStreetMap.{" "}
+              Previsão: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Ar: Copernicus (CAMS). Estação Espacial: NASA. Avisos: INMET. Cidades: IBGE, GeoNames e OpenStreetMap.{" "}
               <a
                 href={pathOf("privacidade")}
                 onClick={(event) => {

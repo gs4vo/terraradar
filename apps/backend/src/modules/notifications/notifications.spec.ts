@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { ConfigService } from "@nestjs/config";
+import { AlertsService } from "../alerts/alerts.service";
+import { AlertWithArea } from "../alerts/alerts.types";
+import { ForecastService } from "../forecast/forecast.service";
+import { Forecast } from "../forecast/forecast.types";
+import { Message, rainMessage } from "./messages";
+import { isPushEndpoint, NotificationsService } from "./notifications.service";
+import { SubscriptionsStore } from "./subscriptions.store";
+
+const BRASILIA = -10_800;
+const at = (local: string) => Date.parse(`${local}:00-03:00`);
+const forecast = (chances: Record<number, number>) =>
+  ({
+    utcOffsetSeconds: BRASILIA,
+    hours: Array.from({ length: 48 }, (_, i) => ({
+      time: `2026-12-${24 + Math.floor(i / 24)}T${String(i % 24).padStart(2, "0")}:00`,
+      rainChance: chances[i] ?? 5
+    }))
+  }) as unknown as Forecast;
+
+test("mensagem de chuva traz o período de hoje", () => {
+  const now = at("2026-12-24T07:05");
+  assert.equal(rainMessage("Toledo", forecast({ 15: 45, 16: 70, 17: 62 }), now)?.body, "Chuva provável das 15h às 18h, com chance de até 70%.");
+  assert.match(rainMessage("Toledo", forecast({ 22: 60, 23: 60 }), now)!.body, /das 22h à meia-noite/);
+  assert.equal(rainMessage("Toledo", forecast({ 3: 90, 16: 45, 30: 90 }), now), null);
+});
+
+test("só serviços de notificação conhecidos são aceitos", () => {
+  assert.equal(isPushEndpoint("https://fcm.googleapis.com/fcm/send/abc"), true);
+  assert.equal(isPushEndpoint("https://web.push.apple.com/abc"), true);
+  for (const bad of ["https://exemplo.com/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com.exemplo.com/x", "https://fcm.googleapis.com:8443/x", "https://redis/x", "x"]) {
+    assert.equal(isPushEndpoint(bad), false, bad);
+  }
+});
+
+class Recorder extends NotificationsService {
+  sent: Message[] = [];
+  works = true;
+  protected override async send(_: unknown, message: Message): Promise<boolean> {
+    if (this.works) this.sent.push(message);
+    return this.works;
+  }
+}
+
+const alert = (id: string, level: 1 | 2 | 3): AlertWithArea => ({
+  id, level, title: "Tempestade", starts: "2026-12-24T00:00:00-03:00", ends: "2026-12-26T18:00:00-03:00", risks: [], advice: [],
+  polygons: [[[[-60, -30], [-40, -30], [-40, -10], [-60, -10], [-60, -30]]]]
+});
+
+async function setup() {
+  const dir = await mkdtemp(join(tmpdir(), "terraradar-"));
+  const config = { get: (key: string) => (key === "DATA_DIR" ? dir : undefined) } as unknown as ConfigService;
+  const store = new SubscriptionsStore(config);
+  const alerts: AlertWithArea[] = [];
+  const service = new Recorder(
+    store,
+    { getForecast: async () => forecast({ 16: 80 }) } as unknown as ForecastService,
+    { all: () => ({ updatedAt: null, alerts }) } as unknown as AlertsService,
+    config
+  );
+  const subscribe = () =>
+    service.subscribe({
+      endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+      keys: { p256dh: "p", auth: "a" },
+      city: { name: "Toledo", latitude: -24.713, longitude: -53.743 },
+      rain: true,
+      alerts: true
+    });
+  return { dir, config, store, alerts, service, subscribe };
+}
+
+test("chuva é avisada uma vez por dia, de manhã, e tenta de novo se o envio falhar", async () => {
+  const { service, subscribe } = await setup();
+  await subscribe();
+  service.sent = [];
+  await service.check(at("2026-12-24T06:50"));
+  assert.equal(service.sent.length, 0);
+  service.works = false;
+  await service.check(at("2026-12-24T07:00"));
+  service.works = true;
+  await service.check(at("2026-12-24T07:05"));
+  await service.check(at("2026-12-24T07:10"));
+  assert.deepEqual(service.sent.map(({ title }) => title), ["Vai chover hoje em Toledo"]);
+});
+
+test("aviso novo é enviado uma vez; amarelo não, e de madrugada só o mais grave", async () => {
+  const { service, subscribe, alerts } = await setup();
+  alerts.push(alert("antigo", 3));
+  await subscribe();
+  service.sent = [];
+  alerts.push(alert("amarelo", 1), alert("laranja", 2));
+  await service.check(at("2026-12-24T03:00"));
+  assert.equal(service.sent.length, 0);
+  alerts.push(alert("vermelho", 3));
+  await service.check(at("2026-12-24T03:05"));
+  await service.check(at("2026-12-24T15:00"));
+  assert.equal(service.sent.length, 1);
+  assert.equal(service.sent[0]!.title, "Grande perigo em Toledo: tempestade");
+  assert.match(service.sent[0]!.body, /^Até dia 26, 18h\. E mais 1 aviso\./);
+});
+
+test("inscrições e chaves sobrevivem a uma reinicialização, em arquivo privado", async () => {
+  const { dir, config, store, service, subscribe } = await setup();
+  await subscribe();
+  const again = new SubscriptionsStore(config);
+  await again.load();
+  assert.equal(again.getKeys().publicKey, store.getKeys().publicKey);
+  assert.deepEqual(again.all()[0]?.city, { name: "Toledo", latitude: -24.71, longitude: -53.74 });
+  assert.equal((await stat(join(dir, "notifications.json"))).mode & 0o777, 0o600);
+  await service.unsubscribe("https://fcm.googleapis.com/fcm/send/abc");
+  assert.equal((JSON.parse(await readFile(join(dir, "notifications.json"), "utf8")) as { subscriptions: unknown[] }).subscriptions.length, 0);
+});

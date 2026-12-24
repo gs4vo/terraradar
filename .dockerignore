@@ -10,3 +10,5 @@ coverage
 .DS_Store
 *.tsbuildinfo
 npm-debug.log*
+/data
+/apps/backend/data

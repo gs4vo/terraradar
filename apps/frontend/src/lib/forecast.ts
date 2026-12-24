@@ -3,6 +3,7 @@ import { CurrentWeather, Forecast, HourForecast } from "./types";
 export const HOURS_SHOWN = 24;
 const MIN_HOURS = 24;
 const MAX_AGE_MS = 24 * 3_600_000;
+const AIR_MAX_AGE_MS = 3 * 3_600_000;
 /** A partir daqui dizemos que a chuva é provável. */
 const LIKELY = 50;
 /** Horas vizinhas quase tão chuvosas entram no mesmo período. */
@@ -27,7 +28,9 @@ export function alignForecast(forecast: Forecast, nowMs = Date.now()): Forecast 
   }
 
   const now: CurrentWeather = forecast.now.time.slice(0, 13) === first.time.slice(0, 13) ? forecast.now : first;
-  return { ...forecast, now, hours, days };
+  // O ar muda ao longo do dia e não temos a previsão dele: velho, não vale.
+  const air = nowMs - Date.parse(forecast.fetchedAt) < AIR_MAX_AGE_MS ? forecast.air : undefined;
+  return { ...forecast, now, air, hours, days };
 }
 
 export function dayLabel(time: string, reference: string): string {

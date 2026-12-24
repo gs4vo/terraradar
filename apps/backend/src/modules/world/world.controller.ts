@@ -1,4 +1,5 @@
-import { Controller, Get, Header } from "@nestjs/common";
+import { Controller, Get, Header, Query } from "@nestjs/common";
+import { CoordinatesQueryDto } from "../../common/dto/coordinates-query.dto";
 import { SkyService } from "./sky.service";
 import { WorldService } from "./world.service";
 
@@ -13,6 +14,12 @@ export class WorldController {
   @Header("Cache-Control", "public, max-age=60")
   getSnapshot() {
     return this.world.getSnapshot();
+  }
+
+  @Get("passes")
+  @Header("Cache-Control", "public, max-age=600")
+  getPasses(@Query() { lat, lon }: CoordinatesQueryDto) {
+    return this.sky.getPasses(lat, lon);
   }
 
   @Get("sky")
