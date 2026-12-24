@@ -27,3 +27,11 @@ export function nightSide(at = Date.now()): Feature<Polygon> {
   ring.push(ring[0]!);
   return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } };
 }
+
+/** Já escureceu neste lugar? Conta até o fim do crepúsculo, com o sol 6 graus abaixo do horizonte. */
+export function isNight(latitude: number, longitude: number, at = Date.now()): boolean {
+  const { declination, noon } = sunAt(at);
+  const height =
+    Math.sin(latitude * RAD) * Math.sin(declination) + Math.cos(latitude * RAD) * Math.cos(declination) * Math.cos(longitude * RAD - noon);
+  return height < Math.sin(-6 * RAD);
+}

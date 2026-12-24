@@ -1,0 +1,79 @@
+import { isNight } from "../world/night";
+import list from "./cameras.json";
+
+export type CameraKind = "city" | "beach" | "nature" | "animals" | "volcano" | "aurora" | "space";
+
+export interface Camera {
+  id: string;
+  title: string;
+  place: string;
+  country?: string;
+  latitude: number;
+  longitude: number;
+  kind?: CameraKind;
+  live: boolean;
+  /** Endereço do vídeo, para um iframe. */
+  player: string;
+  credit: string;
+  url: string;
+  /** Hora da última foto, nas câmeras que não são vídeo. */
+  updatedAt?: string;
+}
+
+export type CameraFilter = "all" | "BR" | CameraKind;
+
+export const CAMERA_FILTERS: Array<[CameraFilter, string]> = [
+  ["all", "Todas"],
+  ["BR", "Brasil"],
+  ["beach", "Praias"],
+  ["animals", "Bichos"],
+  ["volcano", "Vulcões"],
+  ["city", "Cidades"],
+  ["aurora", "Aurora"],
+  ["nature", "Natureza"],
+  ["space", "Espaço"]
+];
+
+/** Esta não fica parada em um lugar: segue a Estação Espacial. */
+export const STATION_CAMERA = "iss";
+
+/**
+ * Só transmissões que o próprio dono publica e deixa mostrar em outros sites.
+ * `npm run cameras` confere se continuam no ar.
+ */
+export const CAMERAS: Camera[] = list.map(({ video, channel, kind, ...camera }) => ({
+  ...camera,
+  kind: kind as CameraKind,
+  live: true,
+  player: `https://www.youtube-nocookie.com/embed/${video ?? "live_stream"}?${new URLSearchParams({
+    ...(video ? {} : { channel }),
+    autoplay: "1",
+    mute: "1",
+    playsinline: "1",
+    rel: "0",
+    enablejsapi: "1"
+  })}`,
+  url: video ? `https://www.youtube.com/watch?v=${video}` : `https://www.youtube.com/channel/${channel}/live`
+}));
+
+export const matches = (camera: Camera, filter: CameraFilter) =>
+  filter === "all" || (filter === "BR" ? camera.country === "BR" : camera.kind === filter);
+
+/** A da estação dá a volta na Terra: o sol dela não é o do mapa. */
+export const looksDark = (camera: Camera, now: number) => camera.id !== STATION_CAMERA && isNight(camera.latitude, camera.longitude, now);
+
+/** Aurora só aparece no escuro; o resto fica melhor com luz do dia. */
+const worthNow = (camera: Camera, now: number) => looksDark(camera, now) === (camera.kind === "aurora");
+
+export const bestFirst = (cameras: Camera[], now: number) => [
+  ...cameras.filter((camera) => worthNow(camera, now)),
+  ...cameras.filter((camera) => !worthNow(camera, now))
+];
+
+/** Uma câmera qualquer, diferente da que já está aberta. */
+export function surprise(cameras: Camera[], now: number, current?: string, random = Math.random()): Camera | undefined {
+  const all = cameras.filter(({ id }) => id !== current);
+  const good = all.filter((camera) => worthNow(camera, now));
+  const others = good.length > 0 ? good : all;
+  return others[Math.floor(random * others.length)];
+}

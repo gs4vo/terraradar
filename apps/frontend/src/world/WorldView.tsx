@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ShareDialog } from "../ShareDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchPasses, fetchSky, fetchWorld, roundCoordinate } from "../lib/api";
+import { fetchCameras, fetchPasses, fetchSky, fetchWorld, roundCoordinate } from "../lib/api";
+import { bestFirst, Camera, CameraFilter, CAMERA_FILTERS, CAMERAS, matches, STATION_CAMERA, surprise } from "../lib/cameras";
 import { defaultCity } from "../lib/cities";
 import { fetchRadar } from "../lib/radar";
 import { fetchSatellite } from "../lib/satellite";
@@ -10,6 +11,7 @@ import { readStored, writeStored } from "../lib/storage";
 import { City, Forecast, WorldEventKind, WorldSnapshot } from "../lib/types";
 import { useSlot } from "../lib/useSlot";
 import { ago, EventFilter, isInPeriod, KINDS, Period, sortEvents, stamp, subtitle } from "../lib/worldEvents";
+import { CameraDetail, CameraList, WindyCredit } from "./Cameras";
 import { EventBadge } from "./EventBadge";
 import { EventDetail } from "./EventDetail";
 import { FilmBar, FilmKind } from "./FilmBar";
@@ -75,6 +77,17 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     enabled: filmKind !== undefined && !hidden
   });
 
+  // Undefined fora do modo câmeras.
+  const [cameraFilter, setCameraFilter] = useState<CameraFilter>();
+  const [tiles, setTiles] = useState("");
+  const { data: windy } = useQuery({
+    queryKey: ["cameras", tiles],
+    queryFn: ({ signal }) => fetchCameras(tiles, signal),
+    staleTime: 10 * MINUTE,
+    placeholderData: (previous) => previous,
+    enabled: cameraFilter !== undefined && tiles !== "" && !hidden
+  });
+
   const [tour, setTour] = useState<{ stories: Story[]; index: number }>();
   const [sharing, setSharing] = useState<Story>();
   const story = tour?.stories[tour.index];
@@ -101,9 +114,25 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const told = story && typeof story.place === "object" && "event" in story.place ? story.place.event : undefined;
   const selected = told ?? (selectedId ? events.find((event) => event.id === selectedId) : undefined);
 
+  const cameras = useMemo(() => {
+    if (!cameraFilter) return undefined;
+    const chosen = CAMERAS.filter((camera) => matches(camera, cameraFilter));
+    // O catálogo da Windy não separa por assunto do nosso jeito: só entra sem filtro ou no Brasil.
+    return tiles === "" ? chosen : [...chosen, ...(windy ?? []).filter((camera) => matches(camera, cameraFilter))];
+  }, [cameraFilter, tiles, windy]);
+  const [openCamera, setOpenCamera] = useState<Camera>();
+  const camera = cameras && openCamera;
+
+  const camerasRef = useRef(cameras);
+  useEffect(() => {
+    camerasRef.current = cameras;
+  }, [cameras]);
   const pick = useCallback((id: string) => {
     setTour(undefined);
-    setSelectedId(id);
+    const chosen = camerasRef.current?.find((camera) => camera.id === id);
+    // O vídeo da Estação Espacial fica na ficha dela, junto com a posição ao vivo.
+    setOpenCamera(chosen?.id === STATION_CAMERA ? undefined : chosen);
+    setSelectedId(chosen?.id === STATION_CAMERA ? STATION_ID : chosen ? undefined : id);
     setSheet("half");
     bodyRef.current?.scrollTo(0, 0);
   }, []);
@@ -117,7 +146,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
           map.home(padding("peek"));
         },
         onPick: pick,
-        onTap: () => setLayersOpen(false)
+        onTap: () => setLayersOpen(false),
+        onMove: setTiles
       });
     } catch {
       // Sem WebGL não há mapa, mas a lista continua útil.
@@ -132,6 +162,13 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   }, [pick]);
 
   useEffect(() => mapRef.current?.setEvents(shown, selected), [shown, selected]);
+  useEffect(() => {
+    const map = mapRef.current;
+    map?.setCameras(cameras?.filter(({ id }) => id !== STATION_CAMERA), camera);
+  }, [cameras, camera]);
+  useEffect(() => {
+    if (openCamera) mapRef.current?.flyToCamera(openCamera, padding("half"));
+  }, [openCamera]);
   useEffect(() => {
     if (sky) mapRef.current?.setSky(sky);
   }, [sky]);
@@ -159,12 +196,28 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const toggleFilm = (kind: FilmKind) => {
     setFilmKind(filmKind === kind ? undefined : kind);
     if (filmKind === kind) return;
+    setCameraFilter(undefined);
     setSelectedId(undefined);
     setSheet("peek");
     // As nuvens ficam bonitas de longe; a chuva interessa em volta da cidade.
     if (kind === "satellite") return mapRef.current?.home(padding("peek"));
     const { longitude, latitude } = readStored<City>("city") ?? defaultCity();
     mapRef.current?.flyToPlace(longitude, latitude, padding("peek"));
+  };
+
+  const chooseCameras = (next?: CameraFilter) => {
+    setCameraFilter(next);
+    setOpenCamera(undefined);
+    setSelectedId(undefined);
+    setFilmKind(undefined);
+    setSheet(next ? "half" : "peek");
+    bodyRef.current?.scrollTo(0, 0);
+    if (next !== "BR") return mapRef.current?.home(padding(next ? "half" : "peek"));
+    mapRef.current?.flyToPlace(-52, -15, padding("half"), 2.6);
+  };
+  const surpriseMe = () => {
+    const next = surprise(CAMERAS.filter((option) => matches(option, cameraFilter ?? "all")), now, selectedId === STATION_ID ? STATION_CAMERA : camera?.id);
+    if (next) pick(next.id);
   };
 
   const city = readStored<City>("city") ?? defaultCity();
@@ -178,6 +231,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     const key = `${roundCoordinate(city.latitude)},${roundCoordinate(city.longitude)}`;
     const forecast = readStored<Array<[string, Forecast]>>("forecasts")?.find(([other]) => other === key)?.[1];
     setFilter("all");
+    setCameraFilter(undefined);
     setFilmKind(undefined);
     setSelectedId(undefined);
     setLayersOpen(false);
@@ -199,6 +253,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
   const showWorld = () => {
     setSelectedId(undefined);
+    setOpenCamera(undefined);
     setSheet("peek");
     mapRef.current?.home(padding("peek"));
   };
@@ -219,38 +274,54 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
       <div className="world-top">
         <div className="chips" role="group" aria-label="Tipo de evento">
-          {events.length > 0 && (
+          {events.length > 0 && !cameraFilter && (
             <button type="button" className="today-chip" onClick={startTour}>
               A Terra hoje
             </button>
           )}
-          <button type="button" className="film-chip" aria-pressed={filmKind === "radar"} onClick={() => toggleFilm("radar")}>
+          <button type="button" className="film-chip" aria-pressed={cameraFilter !== undefined} onClick={() => chooseCameras(cameraFilter ? undefined : "all")}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 15a4.5 4.5 0 0 1 .5-9A5.5 5.5 0 0 1 18 8a3.5 3.5 0 0 1 0 7M8 18l-1 3M12.5 15l-1.5 6M17 18l-1 3" />
+              <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 13 17H4.5A1.5 1.5 0 0 1 3 15.5zM14.5 11l6-3v8l-6-3z" />
             </svg>
-            Radar de chuva
+            Câmeras ao vivo
           </button>
-          <button type="button" className="film-chip" aria-pressed={filmKind === "satellite"} onClick={() => toggleFilm("satellite")}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9.5 9.5l5 5M8 3l5 5-5 5-5-5zM16 11l5 5-5 5-5-5zM16.5 3a4.5 4.5 0 0 1 4.5 4.5" />
-            </svg>
-            Satélite
-          </button>
-          {FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={filter === option}
-              onClick={() => {
-                setFilter(option);
-                setSelectedId(undefined);
-              }}
-            >
-              {option !== "all" && <i style={{ background: KINDS[option].color }} />}
-              {option === "all" ? "Tudo" : KINDS[option].label}{" "}
-              {option === "all" ? current.length : current.filter((event) => event.kind === option).length}
-            </button>
-          ))}
+          {cameraFilter &&
+            CAMERA_FILTERS.map(([option, label]) => (
+              <button key={option} type="button" aria-pressed={cameraFilter === option} onClick={() => chooseCameras(option)}>
+                {label}
+              </button>
+            ))}
+          {!cameraFilter && (
+            <>
+              <button type="button" className="film-chip" aria-pressed={filmKind === "radar"} onClick={() => toggleFilm("radar")}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 15a4.5 4.5 0 0 1 .5-9A5.5 5.5 0 0 1 18 8a3.5 3.5 0 0 1 0 7M8 18l-1 3M12.5 15l-1.5 6M17 18l-1 3" />
+                </svg>
+                Radar de chuva
+              </button>
+              <button type="button" className="film-chip" aria-pressed={filmKind === "satellite"} onClick={() => toggleFilm("satellite")}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9.5 9.5l5 5M8 3l5 5-5 5-5-5zM16 11l5 5-5 5-5-5zM16.5 3a4.5 4.5 0 0 1 4.5 4.5" />
+                </svg>
+                Satélite
+              </button>
+              {FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={filter === option}
+                  onClick={() => {
+                    setFilter(option);
+                    setSelectedId(undefined);
+                  }}
+                >
+                  {option !== "all" && <i style={{ background: KINDS[option].color }} />}
+                  {option === "all" ? "Tudo" : KINDS[option].label}{" "}
+                  {option === "all" ? current.length : current.filter((event) => event.kind === option).length}
+                </button>
+              ))}
+            </>
+          )}
         </div>
         {filmKind && (
           <FilmBar
@@ -329,29 +400,42 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
         state={sheet}
         onState={setSheet}
         header={
-          <div className="sheet-header">
-            <h1>{pending ? "Eventos" : `${shown.length} ${shown.length === 1 ? "evento" : "eventos"}`}</h1>
-            <div className="segmented" role="group" aria-label="Período">
-              {([1, 7] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={period === option}
-                  onClick={() => {
-                    setPeriod(option);
-                    setSelectedId(undefined);
-                  }}
-                >
-                  {option === 1 ? "24 h" : "7 dias"}
-                </button>
-              ))}
+          cameras ? (
+            <div className="sheet-header">
+              <h1>{cameras.length} {cameras.length === 1 ? "câmera" : "câmeras"}</h1>
+              <button type="button" className="pill" onClick={surpriseMe}>
+                Me surpreenda
+              </button>
             </div>
-          </div>
+          ) : (
+            <div className="sheet-header">
+              <h1>{pending ? "Eventos" : `${shown.length} ${shown.length === 1 ? "evento" : "eventos"}`}</h1>
+              <div className="segmented" role="group" aria-label="Período">
+                {([1, 7] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={period === option}
+                    onClick={() => {
+                      setPeriod(option);
+                      setSelectedId(undefined);
+                    }}
+                  >
+                    {option === 1 ? "24 h" : "7 dias"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
         }
       >
         <div className="sheet-body" ref={bodyRef}>
           {selectedId === STATION_ID ? (
-            <StationDetail points={sky?.station ?? []} onBack={() => setSelectedId(undefined)} />
+            <StationDetail points={sky?.station ?? []} backLabel={cameras && "Todas as câmeras"} onBack={() => setSelectedId(undefined)} />
+          ) : camera ? (
+            <CameraDetail camera={camera} now={now} onBack={() => setOpenCamera(undefined)} />
+          ) : cameras ? (
+            <CameraList cameras={bestFirst(cameras, now)} now={now} onPick={pick} />
           ) : selected ? (
             <EventDetail event={selected} all={events} now={now} onBack={() => setSelectedId(undefined)} />
           ) : (
@@ -378,13 +462,22 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               </ul>
             </>
           )}
-          <p className="note">
-            {data?.updatedAt && `Atualizado ${ago(data.updatedAt, now)}${isError ? ", sem conexão agora" : ""}. `}
-            {failing && "Uma das fontes está fora do ar; mostramos os últimos dados dela. "}
-            Terremotos a partir de magnitude 4 (USGS). Ciclones, vulcões e incêndios da NASA EONET, sem queimadas
-            controladas. Avisos do INMET. Enchentes e secas do GDACS (ONU e Comissão Europeia), estimadas por computador.
-            Tsunamis e aurora da NOAA. Rota da Estação Espacial da NASA. Placas: Peter Bird (2003), Hugo Ahlenius e Nordpil.
-          </p>
+          {cameras ? (
+            !camera && (
+              <>
+                <p className="note">Câmeras que os próprios donos deixam abertas para todos. Se uma sair do ar, tente mais tarde.</p>
+                {cameras.some(({ id }) => id.startsWith("windy-")) && <WindyCredit />}
+              </>
+            )
+          ) : (
+            <p className="note">
+              {data?.updatedAt && `Atualizado ${ago(data.updatedAt, now)}${isError ? ", sem conexão agora" : ""}. `}
+              {failing && "Uma das fontes está fora do ar; mostramos os últimos dados dela. "}
+              Terremotos a partir de magnitude 4 (USGS). Ciclones, vulcões e incêndios da NASA EONET, sem queimadas
+              controladas. Avisos do INMET. Enchentes e secas do GDACS (ONU e Comissão Europeia), estimadas por computador.
+              Tsunamis e aurora da NOAA. Rota da Estação Espacial da NASA. Placas: Peter Bird (2003), Hugo Ahlenius e Nordpil.
+            </p>
+          )}
         </div>
       </Sheet>
       {tour && (

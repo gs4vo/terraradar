@@ -299,8 +299,9 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
         source: "events",
         filter: ["!=", ["get", "kind"], "quake"],
         layout: {
-          "icon-image": ["get", "kind"],
-          "icon-size": 0.95,
+          "icon-image": ["match", ["get", "kind"], "webcam", "camera", ["get", "kind"]],
+          // As câmeras de foto, muito mais numerosas, ficam menores que as ao vivo.
+          "icon-size": ["match", ["get", "kind"], "webcam", 0.62, 0.95],
           "icon-allow-overlap": true,
           "text-field": ["step", ["zoom"], "", 2.5, ["get", "label"]],
           "text-font": BOLD,

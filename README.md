@@ -64,6 +64,8 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Rota da Estação Espacial | [NASA](https://www.nasa.gov/) |
 | Qualidade do ar | Copernicus (CAMS), pelo Open-Meteo |
 | Fotos de satélite | [NASA GIBS](https://www.earthdata.nasa.gov/gibs): GOES-19 e NOAA-21 |
+| Câmeras ao vivo | Canais do YouTube que deixam mostrar o vídeo em outros sites, listados em `apps/frontend/src/lib/cameras.json` (`npm run cameras` confere quais estão no ar) |
+| Câmeras do mundo inteiro | [Windy Webcams](https://api.windy.com/webcams): opcional, com chave grátis em `WINDY_API_KEY` |
 | Radar de chuva | [RainViewer](https://www.rainviewer.com/): gratuito para sites pequenos e sem fins comerciais, com crédito |
 | Nome da cidade pela localização | Nominatim / OpenStreetMap |
 | Terremotos | USGS |

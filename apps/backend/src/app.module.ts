@@ -6,6 +6,7 @@ import { AppController } from "./app.controller";
 import { isPrivateAddress } from "./common/http/private-address";
 import { InfraModule } from "./common/infra.module";
 import { AlertsModule } from "./modules/alerts/alerts.module";
+import { CamerasModule } from "./modules/cameras/cameras.module";
 import { CitiesModule } from "./modules/cities/cities.module";
 import { ForecastModule } from "./modules/forecast/forecast.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
@@ -25,6 +26,7 @@ import { WorldModule } from "./modules/world/world.module";
     ForecastModule,
     CitiesModule,
     WorldModule,
+    CamerasModule,
     NotificationsModule
   ],
   controllers: [AppController],

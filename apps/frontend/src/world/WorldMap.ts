@@ -3,6 +3,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection } from "geojson";
 import { prefersReducedMotion } from "../lib/math";
+import { Camera } from "../lib/cameras";
 import { Film } from "../lib/film";
 import { nextLap, stationAt } from "../lib/station";
 import { Aurora, SkySnapshot, StationPoint, WorldEvent } from "../lib/types";
@@ -17,6 +18,9 @@ const DAY = 86_400_000;
 const NIGHT_REFRESH = 60_000;
 const STATION_REFRESH = 1000;
 const TAP_TOLERANCE = 14;
+/** As câmeras do mundo inteiro são pedidas em blocos do mapa, a partir deste zoom. */
+const CAMERA_ZOOM = 4;
+const MAX_TILES = 16;
 
 /** Escolher a estação funciona como escolher um evento, com este nome. */
 export const STATION_ID = "station";
@@ -46,6 +50,12 @@ export const STATION = {
     '<path d="M3 6h5v12H3zM16 6h5v12h-5zM3 12h5M16 12h5M8 12h8M10 9h4v6h-4z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>'
 };
 
+export const CAMERA = {
+  color: "#0f7a6c",
+  symbol:
+    '<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 13 17H4.5A1.5 1.5 0 0 1 3 15.5zM14.5 11l6-3v8l-6-3z" fill="#fff"/>'
+};
+
 const collection = (features: Feature[]): FeatureCollection => ({ type: "FeatureCollection", features });
 const point = (event: WorldEvent, properties: Record<string, unknown>): Feature => ({
   type: "Feature",
@@ -69,13 +79,15 @@ export class WorldMap {
   private ready = false;
   private events: WorldEvent[] = [];
   private selected?: WorldEvent;
+  private cameras?: Camera[];
+  private camera?: Camera;
   private visible: Record<LayerId, boolean> = { night: true, aurora: true, station: true, plates: false, tracks: true };
   private platesLoaded = false;
 
   constructor(
     container: HTMLElement,
     projection: Projection,
-    handlers: { onReady: () => void; onPick: (id: string) => void; onTap: () => void }
+    handlers: { onReady: () => void; onPick: (id: string) => void; onTap: () => void; onMove: (tiles: string) => void }
   ) {
     this.map = new MapLibreMap({
       container,
@@ -106,6 +118,7 @@ export class WorldMap {
       const id = this.hit(event.point.x, event.point.y);
       if (id) handlers.onPick(id);
     });
+    this.map.on("moveend", () => handlers.onMove(this.tiles()));
     this.map.on("mousemove", (event) => {
       this.map.getCanvas().style.cursor = this.hit(event.point.x, event.point.y) ? "pointer" : "";
     });
@@ -153,6 +166,34 @@ export class WorldMap {
     this.events = events;
     this.selected = selected;
     this.paint();
+  }
+
+  /** Com uma lista, o mapa mostra câmeras no lugar dos eventos. */
+  setCameras(cameras?: Camera[], selected?: Camera): void {
+    this.cameras = cameras;
+    this.camera = selected;
+    this.paint();
+  }
+
+  /** Blocos do mapa que estão na tela, como "4/5/8,4/6/8". De longe, vem vazio. */
+  private tiles(): string {
+    const bounds = this.map.getBounds();
+    const west = Math.max(-180, bounds.getWest());
+    const east = Math.min(180, bounds.getEast());
+    const row = (latitude: number, size: number) => {
+      const y = Math.asinh(Math.tan((Math.max(-85, Math.min(85, latitude)) * Math.PI) / 180)) / Math.PI;
+      return Math.min(size - 1, Math.floor(((1 - y) / 2) * size));
+    };
+    for (let z = Math.min(16, Math.floor(this.map.getZoom())); z >= CAMERA_ZOOM; z--) {
+      const size = 2 ** z;
+      const column = (longitude: number) => Math.min(size - 1, Math.floor(((longitude + 180) / 360) * size));
+      const [left, right, top, bottom] = [column(west), column(east), row(bounds.getNorth(), size), row(bounds.getSouth(), size)];
+      if ((right - left + 1) * (bottom - top + 1) > MAX_TILES) continue;
+      const tiles: string[] = [];
+      for (let x = left; x <= right; x++) for (let y = top; y <= bottom; y++) tiles.push(`${z}/${x}/${y}`);
+      return tiles.join();
+    }
+    return "";
   }
 
   setSky(sky: SkySnapshot): void {
@@ -215,6 +256,10 @@ export class WorldMap {
 
   flyToPlace(longitude: number, latitude: number, padding: Padding, zoom = 4.6): void {
     this.map.flyTo({ center: [longitude, latitude], zoom, padding, duration: prefersReducedMotion() ? 0 : 1800 });
+  }
+
+  flyToCamera({ longitude, latitude }: Camera, padding: Padding): void {
+    this.flyToPlace(longitude, latitude, padding, Math.min(Math.max(this.map.getZoom(), 9), 14));
   }
 
   flyToStation(padding: Padding): void {
@@ -297,6 +342,7 @@ export class WorldMap {
 
   private paint(): void {
     if (!this.ready) return;
+    if (this.cameras) return this.paintCameras(this.cameras);
     const now = Date.now();
     // O mais importante por último, para ficar por cima.
     const painted = [...this.events].reverse();
@@ -344,6 +390,20 @@ export class WorldMap {
     this.source("selected")?.setData(
       this.selected && !this.selected.area ? collection([point(this.selected, { magnitude: this.selected.magnitude ?? 5.5 })]) : EMPTY
     );
+  }
+
+  private paintCameras(cameras: Camera[]): void {
+    const at = ({ longitude, latitude }: Camera, properties: Record<string, unknown>): Feature => ({
+      type: "Feature",
+      properties,
+      geometry: { type: "Point", coordinates: [longitude, latitude] }
+    });
+    this.source("events")?.setData(
+      collection(cameras.map((camera) => at(camera, { id: camera.id, kind: camera.live ? "camera" : "webcam", label: camera.title, importance: camera.live ? 2 : 1 })))
+    );
+    this.source("alerts")?.setData(EMPTY);
+    this.source("tracks")?.setData(EMPTY);
+    this.source("selected")?.setData(this.camera ? collection([at(this.camera, { magnitude: 5.5 })]) : EMPTY);
   }
 
   private paintSky(): void {
@@ -431,8 +491,8 @@ export class WorldMap {
 
   private async addIcons(): Promise<void> {
     await Promise.all(
-      [...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const), "station" as const].map(async (kind) => {
-        const { color, symbol } = kind === "station" ? STATION : KINDS[kind];
+      [...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const), ...(["station", "camera"] as const)].map(async (kind) => {
+        const { color, symbol } = kind === "station" ? STATION : kind === "camera" ? CAMERA : KINDS[kind];
         const image = new Image(72, 72);
         image.src = `data:image/svg+xml,${encodeURIComponent(
           `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="${color}" stroke="#fff" stroke-width="2.5"/><g transform="translate(6 6)">${symbol}</g></svg>`

@@ -18,6 +18,7 @@ services:
       PORT: 3000
       REDIS_URL: redis://redis:6379
       NOMINATIM_USER_AGENT: ${NOMINATIM_USER_AGENT:-TerraRadar/1.0}
+      WINDY_API_KEY: ${WINDY_API_KEY:-}
     ports:
       - "${BACKEND_PORT:-3000}:3000"
     depends_on:

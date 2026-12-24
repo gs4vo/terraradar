@@ -26,6 +26,7 @@ services:
       CORS_ORIGIN: https://${TERRA_RADAR_DOMAIN}
       NOMINATIM_USER_AGENT: ${NOMINATIM_USER_AGENT}
       DATA_DIR: /data
+      WINDY_API_KEY: ${WINDY_API_KEY:-}
     # Quem pediu notificações. Sem este volume, as inscrições se perderiam a cada atualização.
     volumes:
       - app_data:/data

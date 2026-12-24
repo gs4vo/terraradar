@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
+import { CAMERAS, STATION_CAMERA } from "../lib/cameras";
 import { stationAt } from "../lib/station";
 import { StationPoint } from "../lib/types";
 import { BackButton } from "./BackButton";
+import { CameraPlayer } from "./CameraPlayer";
 import { STATION } from "./WorldMap";
 
-export function StationDetail({ points, onBack }: { points: StationPoint[]; onBack: () => void }) {
+const CAMERA = CAMERAS.find(({ id }) => id === STATION_CAMERA);
+
+export function StationDetail({ points, backLabel, onBack }: { points: StationPoint[]; backLabel?: string; onBack: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -14,7 +18,8 @@ export function StationDetail({ points, onBack }: { points: StationPoint[]; onBa
 
   return (
     <div className="event-detail">
-      <BackButton onBack={onBack} />
+      <BackButton onBack={onBack} label={backLabel} />
+      {CAMERA && <CameraPlayer camera={CAMERA} />}
       <div className="event-title">
         <span className="badge" style={{ background: STATION.color }} aria-hidden="true">
           <svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: STATION.symbol }} />
@@ -36,6 +41,9 @@ export function StationDetail({ points, onBack }: { points: StationPoint[]; onBa
           </div>
         </dl>
       )}
+      <p>
+        O vídeo é a Terra vista de lá agora. Fica preto ou azul quando a estação passa pela noite ou perde o sinal.
+      </p>
       <p>Ela dá uma volta na Terra a cada 93 minutos. A linha tracejada mostra a próxima volta.</p>
       <a href="https://www.nasa.gov/international-space-station/" target="_blank" rel="noopener noreferrer">
         Ver no site da NASA
