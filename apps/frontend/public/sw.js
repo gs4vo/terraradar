@@ -76,18 +76,21 @@ self.addEventListener("push", (event) => {
       renotify: Boolean(message.tag),
       icon: "/icon-192.png",
       badge: "/badge.png",
-      lang: "pt-BR"
+      lang: "pt-BR",
+      data: { url: message.url ?? "/" }
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const { url = "/" } = event.notification.data ?? {};
   event.waitUntil(
     (async () => {
       const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      if (!open) return self.clients.openWindow("/");
-      return open.focus();
+      if (!open) return self.clients.openWindow(url);
+      await open.focus();
+      if (url !== "/" && new URL(open.url).pathname !== url) await open.navigate(url);
     })()
   );
 });

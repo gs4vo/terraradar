@@ -7,7 +7,7 @@ const MARGIN = 72;
 const FONT = '"Figtree Variable", system-ui, sans-serif';
 
 /** Um cartão de "A Terra hoje" como imagem: o mapa em cima e o texto embaixo. */
-export async function storyImage(map: HTMLCanvasElement, story: Story): Promise<Blob> {
+export async function storyImage(map: HTMLCanvasElement, story: Pick<Story, "kicker" | "title" | "text" | "color">): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -42,15 +42,15 @@ export async function storyImage(map: HTMLCanvasElement, story: Story): Promise<
   g.textAlign = "left";
   g.fillStyle = "#ffd257";
   g.font = `600 34px ${FONT}`;
-  g.fillText(story.kicker, MARGIN, 948, WIDTH - 2 * MARGIN);
+  g.fillText(story.kicker, MARGIN, 926, WIDTH - 2 * MARGIN);
   g.fillStyle = "#fff";
   g.font = `700 68px ${FONT}`;
-  let y = write(g, story.title, 1024, 74, 2);
+  const y = write(g, story.title, 1000, 70, 2);
   g.font = `400 34px ${FONT}`;
-  y = write(g, story.text, y + 56, 46, 4);
+  write(g, story.text, y + 54, 43, 4);
   g.font = `600 30px ${FONT}`;
   g.fillStyle = "#a9bec7";
-  g.fillText("terraradar.com.br", MARGIN, Math.max(HEIGHT - 44, y));
+  g.fillText("terraradar.com.br", MARGIN, HEIGHT - 38);
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Imagem vazia"))), "image/jpeg", 0.92)
   );

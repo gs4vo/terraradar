@@ -1,4 +1,5 @@
 import { Camera } from "./cameras";
+import { DisasterShape } from "./shapes";
 import { AlertsResponse, City, Forecast, SkySnapshot, StationPass, WorldSnapshot } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
@@ -41,6 +42,7 @@ export interface PushSubscriptionBody {
   city: Pick<City, "name" | "latitude" | "longitude">;
   rain: boolean;
   alerts: boolean;
+  waves: boolean;
 }
 
 async function post(path: string, method: "PUT" | "POST", body: unknown): Promise<void> {
@@ -63,3 +65,5 @@ export const fetchCameras = async (tiles: string, signal?: AbortSignal): Promise
   const { cameras } = await get<{ cameras: Array<Omit<Camera, "credit">> }>("/cameras", { tiles }, signal);
   return cameras.map((camera) => ({ ...camera, credit: "Windy" }));
 };
+
+export const fetchShapes = (signal?: AbortSignal) => get<DisasterShape[]>("/world/shapes", {}, signal);

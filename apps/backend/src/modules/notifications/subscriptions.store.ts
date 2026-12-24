@@ -11,6 +11,10 @@ export interface Subscription {
   city: { name: string; latitude: number; longitude: number };
   rain: boolean;
   alerts: boolean;
+  /** Ondas de terremotos fortes passando embaixo da cidade. As inscrições antigas não têm. */
+  waves?: boolean;
+  /** Último terremoto avisado. */
+  lastWave?: string;
   /** Dia (no relógio da cidade) em que a chuva já foi conferida. */
   rainCheckedOn?: string;
   /** Avisos do INMET que esta pessoa já recebeu ou viu ao se inscrever. */

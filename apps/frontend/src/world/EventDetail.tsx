@@ -1,3 +1,4 @@
+import { ReactNode } from "react";
 import { WorldEvent } from "../lib/types";
 import { facts, KINDS, subtitle } from "../lib/worldEvents";
 import { AlertText } from "../weather/AlertText";
@@ -9,9 +10,10 @@ interface Props {
   all: WorldEvent[];
   now: number;
   onBack: () => void;
+  children?: ReactNode;
 }
 
-export function EventDetail({ event, all, now, onBack }: Props) {
+export function EventDetail({ event, all, now, onBack, children }: Props) {
   return (
     <div className="event-detail">
       <BackButton onBack={onBack} />
@@ -22,6 +24,7 @@ export function EventDetail({ event, all, now, onBack }: Props) {
           <p>{subtitle(event)}</p>
         </div>
       </div>
+      {children}
       <dl className="facts">
         {facts(event, all, now).map(([label, value]) => (
           <div key={label}>

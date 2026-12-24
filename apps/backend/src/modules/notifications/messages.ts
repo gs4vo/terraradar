@@ -1,11 +1,14 @@
 import { WeatherAlert } from "../alerts/alerts.types";
 import { Forecast } from "../forecast/forecast.types";
+import { WorldEvent } from "../world/world.types";
 
 export interface Message {
   title: string;
   body: string;
   /** Uma notificação nova com a mesma etiqueta toma o lugar da anterior. */
   tag: string;
+  /** Página que abre ao tocar; sem ela, a do clima. */
+  url?: string;
 }
 
 /** Os mesmos limites da tela: chuva provável a partir de 50%, e horas vizinhas com 40% entram no período. */
@@ -54,5 +57,42 @@ export function alertMessage(city: string, alerts: WeatherAlert[], now: number, 
     title: `${LEVELS[first.level]} em ${city}: ${first.title.toLowerCase()}`,
     body: `${start} ${when(first.ends)}.${more} Toque para ver o que fazer. Fonte: INMET.`,
     tag: "aviso"
+  };
+}
+
+/** Um terremoto assim acontece umas 40 vezes por ano: mais ou menos uma notificação por semana. */
+const WAVE_MAGNITUDE = 6.5;
+/** Mais perto do que isto dá para sentir de verdade, e a mensagem de curiosidade não cabe. */
+const FAR_KM = 2000;
+/** Velocidade das ondas de superfície, as mais fortes para quem está longe. */
+const WAVE_KM_PER_MINUTE = 3.8 * 60;
+const MIN_WAIT = 4;
+
+export function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((b.latitude - a.latitude) * rad) / 2) ** 2 +
+    Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(((b.longitude - a.longitude) * rad) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** O terremoto mais forte cujas ondas ainda vão passar embaixo da cidade. */
+export function waveMessage(city: { name: string; latitude: number; longitude: number }, quakes: WorldEvent[], now: number): (Message & { quake: string }) | null {
+  const [coming] = quakes
+    .filter((event) => event.kind === "quake" && (event.magnitude ?? 0) >= WAVE_MAGNITUDE)
+    .map((quake) => {
+      const km = distanceKm(quake, city);
+      return { quake, km, minutes: Math.round((Date.parse(quake.time) - now) / 60_000 + km / WAVE_KM_PER_MINUTE) };
+    })
+    .filter(({ km, minutes }) => km >= FAR_KM && minutes >= MIN_WAIT)
+    .sort((a, b) => b.quake.magnitude! - a.quake.magnitude!);
+  if (!coming) return null;
+  const { quake, minutes } = coming;
+  return {
+    title: `Um terremoto vai passar embaixo de ${city.name}`,
+    body: `As ondas do tremor de magnitude ${quake.magnitude!.toFixed(1).replace(".", ",")}${quake.place ? ` (${quake.place})` : ""} chegam em uns ${minutes} minutos. Você não vai sentir nada. Toque para ver no globo.`,
+    tag: "ondas",
+    url: "/mundo",
+    quake: quake.id
   };
 }

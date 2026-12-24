@@ -7,7 +7,7 @@ const inBrazil = (city: NotificationChoice["city"]) => city.countryCode === unde
 export function Notifications({ city }: { city: City }) {
   const [support] = useState(pushSupport);
   const [active, setActive] = useState(savedChoice);
-  const [draft, setDraft] = useState({ rain: true, alerts: true });
+  const [draft, setDraft] = useState({ rain: true, alerts: true, waves: false });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
@@ -33,20 +33,20 @@ export function Notifications({ city }: { city: City }) {
     }
   };
 
-  const wanted = (target: NotificationChoice["city"], rain: boolean, alerts: boolean): NotificationChoice | undefined => {
+  const wanted = (target: NotificationChoice["city"], { rain, alerts, waves = false }: Omit<NotificationChoice, "city">): NotificationChoice | undefined => {
     const useful = alerts && inBrazil(target);
     const { name, latitude, longitude, countryCode } = target;
-    return rain || useful ? { city: { name, latitude, longitude, countryCode }, rain, alerts: useful } : undefined;
+    return rain || useful || waves ? { city: { name, latitude, longitude, countryCode }, rain, alerts: useful, waves } : undefined;
   };
 
-  const change = (option: "rain" | "alerts", checked: boolean) => {
-    const next = { rain: choice.rain, alerts: choice.alerts, [option]: checked };
+  const change = (option: "rain" | "alerts" | "waves", checked: boolean) => {
+    const next = { rain: choice.rain, alerts: choice.alerts, waves: choice.waves ?? false, [option]: checked };
     setDraft(next);
-    if (active) void apply(wanted(active.city, next.rain, next.alerts));
+    if (active) void apply(wanted(active.city, next));
   };
 
   if (support === "none") return null;
-  const possible = wanted(city, choice.rain, choice.alerts);
+  const possible = wanted(city, choice);
 
   return (
     <section className="notifications">
@@ -75,6 +75,13 @@ export function Notifications({ city }: { city: City }) {
               </span>
             </label>
           )}
+          <label>
+            <input type="checkbox" checked={choice.waves ?? false} disabled={busy} onChange={(event) => change("waves", event.target.checked)} />
+            <span>
+              Terremoto passando embaixo de você
+              <small>Curiosidade: quando as ondas de um tremor forte vão atravessar a Terra até aqui</small>
+            </span>
+          </label>
           <div className="buttons">
             {(!active || elsewhere) && (
               <button type="button" className="pill" disabled={busy || !possible} onClick={() => void apply(possible)}>

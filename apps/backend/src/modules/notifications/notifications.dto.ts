@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { IsBoolean, IsNumber, IsString, IsUrl, Length, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { IsBoolean, IsNumber, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 
 class KeysDto {
   @Matches(/^[\w-]{80,100}={0,2}$/)
@@ -45,4 +45,8 @@ export class SubscriptionDto extends EndpointDto {
 
   @IsBoolean()
   alerts!: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  waves?: boolean;
 }

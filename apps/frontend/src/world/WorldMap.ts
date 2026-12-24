@@ -1,12 +1,15 @@
-import { GeoJSONSource, ImageSource, Map as MapLibreMap, PointLike, setWorkerUrl } from "maplibre-gl";
+import { GeoJSONSource, ImageSource, Map as MapLibreMap, MapLayerMouseEvent, MapLayerTouchEvent, MapMouseEvent, MapTouchEvent, PointLike, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection } from "geojson";
 import { prefersReducedMotion } from "../lib/math";
 import { Camera } from "../lib/cameras";
 import { Film } from "../lib/film";
+import { DisasterShape, moveOutline } from "../lib/shapes";
+import { bearing, degreesBetween, Place, travel } from "../lib/sphere";
 import { nextLap, stationAt } from "../lib/station";
 import { Aurora, SkySnapshot, StationPoint, WorldEvent } from "../lib/types";
+import { slowDegrees, wavefronts } from "../lib/waves";
 import { eventColor, importance, isActive, KINDS, magnitudeText } from "../lib/worldEvents";
 import { auroraImage, MAX_LATITUDE } from "./aurora";
 import { ALERT_OPACITY, EMPTY, mapStyle } from "./mapStyle";
@@ -56,6 +59,7 @@ export const CAMERA = {
     '<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 13 17H4.5A1.5 1.5 0 0 1 3 15.5zM14.5 11l6-3v8l-6-3z" fill="#fff"/>'
 };
 
+const closed = (ring: Array<[number, number]>) => [...ring, ring[0]!];
 const collection = (features: Feature[]): FeatureCollection => ({ type: "FeatureCollection", features });
 const point = (event: WorldEvent, properties: Record<string, unknown>): Feature => ({
   type: "Feature",
@@ -79,6 +83,9 @@ export class WorldMap {
   private ready = false;
   private events: WorldEvent[] = [];
   private selected?: WorldEvent;
+  private shape?: { outline: DisasterShape["outline"]; color: string; at: Place };
+  /** Durante as ondas de um terremoto, só ele e a cidade ficam no mapa. */
+  private rippling = false;
   private cameras?: Camera[];
   private camera?: Camera;
   private visible: Record<LayerId, boolean> = { night: true, aurora: true, station: true, plates: false, tracks: true };
@@ -87,7 +94,7 @@ export class WorldMap {
   constructor(
     container: HTMLElement,
     projection: Projection,
-    handlers: { onReady: () => void; onPick: (id: string) => void; onTap: () => void; onMove: (tiles: string) => void }
+    handlers: { onReady: () => void; onPick: (id: string) => void; onTap: () => void; onMove: (tiles: string) => void; onDrop: (place: Place) => void }
   ) {
     this.map = new MapLibreMap({
       container,
@@ -108,11 +115,13 @@ export class WorldMap {
         this.ready = true;
         this.paint();
         this.paintSky();
+        this.paintShape();
         this.paintFilm();
         (Object.keys(LAYERS) as LayerId[]).forEach((layer) => this.setLayer(layer, this.visible[layer]));
         handlers.onReady();
       });
     });
+    this.letShapeMove(handlers.onDrop);
     this.map.on("click", (event) => {
       handlers.onTap();
       const id = this.hit(event.point.x, event.point.y);
@@ -158,7 +167,7 @@ export class WorldMap {
       this.platesLoaded = true;
       this.source("plates")?.setData("/plates.json");
     }
-    const shown = visible && !(layer === "night" && this.film?.below === "states");
+    const shown = visible && !(layer === "night" && this.film?.below === "states") && !((layer === "station" || layer === "aurora") && (this.rippling || this.shape));
     LAYERS[layer].forEach((id) => this.map.getLayer(id) && this.map.setLayoutProperty(id, "visibility", shown ? "visible" : "none"));
   }
 
@@ -194,6 +203,80 @@ export class WorldMap {
       return tiles.join();
     }
     return "";
+  }
+
+  /** As ondas de um terremoto alguns minutos depois dele, a caminho de uma cidade. Sem nada, some com elas. */
+  setWaves(waves?: { quake: Place; minutes: number; city: Place & { name: string } }): void {
+    if (!this.ready) return;
+    const { fast, slow } = waves ? wavefronts(waves.quake, waves.minutes) : {};
+    const line = (wave: string, coordinates?: Array<[number, number]>): Feature[] =>
+      coordinates ? [{ type: "Feature", properties: { wave }, geometry: { type: "LineString", coordinates } }] : [];
+    const city: Feature[] = waves
+      ? [{ type: "Feature", properties: { label: waves.city.name }, geometry: { type: "Point", coordinates: [waves.city.longitude, waves.city.latitude] } }]
+      : [];
+    this.source("waves")?.setData(collection([...line("fast", fast), ...line("slow", slow), ...city]));
+    if (this.rippling === Boolean(waves)) return;
+    this.rippling = Boolean(waves);
+    this.setLayer("station", this.visible.station);
+    this.setLayer("aurora", this.visible.aurora);
+    this.paint();
+  }
+
+  /** O globo inteiro, virado para onde a onda mais forte está no caminho até a cidade. */
+  followWave(quake: Place, minutes: number, city: Place, padding: Padding, jump: boolean): void {
+    const along = Math.min(slowDegrees(minutes), degreesBetween(quake, city));
+    const center = travel(quake, bearing(quake, city), along);
+    const camera = { center, zoom: this.globeZoom(padding) + polarZoom(center[1]), bearing: 0, pitch: 0, padding };
+    if (jump) this.map.jumpTo(camera);
+    else this.map.flyTo({ ...camera, duration: prefersReducedMotion() ? 0 : 1800 });
+  }
+
+  /** Um desastre real desenhado em outro lugar, no tamanho verdadeiro. */
+  setShape(shape?: DisasterShape, at?: Place): void {
+    this.shape = shape && at && { outline: shape.outline, color: KINDS[shape.kind].color, at };
+    this.setLayer("station", this.visible.station);
+    this.paintShape();
+  }
+
+  /** Deixa o contorno inteiro à vista. */
+  flyToShape(shape: DisasterShape, at: Place, padding: Padding): void {
+    const { center, zoom } = this.framing(moveOutline(shape.outline, at), padding, 11);
+    this.map.flyTo({ center, zoom: zoom - 0.5, padding, duration: prefersReducedMotion() ? 0 : 1800 });
+  }
+
+  private paintShape(): void {
+    if (!this.ready) return;
+    const { shape } = this;
+    this.source("shape")?.setData(
+      shape
+        ? collection([{ type: "Feature", properties: { color: shape.color }, geometry: { type: "Polygon", coordinates: [closed(moveOutline(shape.outline, shape.at))] } }])
+        : EMPTY
+    );
+  }
+
+  /** Arrastar a mancha com o dedo ou o mouse, sem mover o mapa junto. */
+  private letShapeMove(onDrop: (place: Place) => void): void {
+    const start = (event: MapLayerMouseEvent | MapLayerTouchEvent) => {
+      const { shape } = this;
+      if (!shape || ("points" in event && event.points.length > 1)) return;
+      event.preventDefault();
+      const grab = { x: event.lngLat.lng - shape.at.longitude, y: event.lngLat.lat - shape.at.latitude };
+      const move = ({ lngLat }: MapMouseEvent | MapTouchEvent) => {
+        shape.at = { longitude: lngLat.lng - grab.x, latitude: Math.max(-80, Math.min(80, lngLat.lat - grab.y)) };
+        this.paintShape();
+      };
+      const end = () => {
+        this.map.off("mousemove", move);
+        this.map.off("touchmove", move);
+        onDrop(shape.at);
+      };
+      this.map.on("mousemove", move);
+      this.map.on("touchmove", move);
+      // Na janela toda: soltar fora do mapa também conta.
+      addEventListener("points" in event ? "touchend" : "mouseup", end, { once: true });
+    };
+    this.map.on("mousedown", "shape-fill", start);
+    this.map.on("touchstart", "shape-fill", start);
   }
 
   setSky(sky: SkySnapshot): void {
@@ -274,17 +357,22 @@ export class WorldMap {
   }
 
   home(padding: Padding): void {
-    const { clientWidth, clientHeight } = this.map.getContainer();
-    const width = clientWidth - padding.left - padding.right;
-    const height = clientHeight - padding.top - padding.bottom;
     this.map.flyTo({
       center: [-52, 2],
-      zoom: Math.log2((Math.max(120, Math.min(width, height)) * 0.94 * Math.PI) / 512),
+      zoom: this.globeZoom(padding),
       bearing: 0,
       pitch: 0,
       padding,
       duration: prefersReducedMotion() ? 0 : 1400
     });
+  }
+
+  /** O zoom em que o globo inteiro cabe na parte livre da tela. */
+  private globeZoom(padding: Padding): number {
+    const { clientWidth, clientHeight } = this.map.getContainer();
+    const width = clientWidth - padding.left - padding.right;
+    const height = clientHeight - padding.top - padding.bottom;
+    return Math.log2((Math.max(120, Math.min(width, height)) * 0.94 * Math.PI) / 512);
   }
 
   /** `zoom` vale como no equador, para o globo ficar do mesmo tamanho em qualquer latitude. Sem ele, aproxima até o evento ou mantém a distância em que a pessoa já está. */
@@ -303,7 +391,7 @@ export class WorldMap {
   }
 
   /** Conta própria: o `cameraForBounds` soma a folga do voo anterior e desiste em tela pequena. */
-  private framing(points: number[][], padding: Padding): { center: [number, number]; zoom: number } {
+  private framing(points: number[][], padding: Padding, closest = 7): { center: [number, number]; zoom: number } {
     const longitudes = points.map(([x]) => x!);
     const latitudes = points.map(([, y]) => y!);
     const [west, east] = [Math.min(...longitudes), Math.max(...longitudes)];
@@ -314,7 +402,7 @@ export class WorldMap {
     const height = Math.max(120, clientHeight - padding.top - padding.bottom - 32);
     // No globo, um grau de latitude tem sempre o mesmo tamanho; só a largura encolhe perto dos polos.
     const pixelsPerDegree = Math.min(width / ((east - west) * Math.cos((center[1] * Math.PI) / 180)), height / (north - south));
-    return { center, zoom: Math.min(7, Math.log2((pixelsPerDegree * 360) / 512) + polarZoom(center[1])) };
+    return { center, zoom: Math.min(closest, Math.log2((pixelsPerDegree * 360) / 512) + polarZoom(center[1])) };
   }
 
   private source(id: string): GeoJSONSource | undefined {
@@ -345,7 +433,7 @@ export class WorldMap {
     if (this.cameras) return this.paintCameras(this.cameras);
     const now = Date.now();
     // O mais importante por último, para ficar por cima.
-    const painted = [...this.events].reverse();
+    const painted = this.rippling ? this.events.filter(({ id }) => id === this.selected?.id) : [...this.events].reverse();
     const features = painted.filter((event) => !event.area).map((event) =>
       point(event, {
         id: event.id,
@@ -377,7 +465,7 @@ export class WorldMap {
     );
     this.source("tracks")?.setData(
       collection(
-        this.events.flatMap(({ track }): Feature[] =>
+        painted.flatMap(({ track }): Feature[] =>
           track && track.length > 1
             ? [
                 { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: track } },

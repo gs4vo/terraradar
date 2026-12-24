@@ -6,6 +6,8 @@ export interface NotificationChoice {
   city: Pick<City, "name" | "latitude" | "longitude" | "countryCode">;
   rain: boolean;
   alerts: boolean;
+  /** Escolhas antigas não têm. */
+  waves?: boolean;
 }
 
 const KEY = "notifications";
@@ -49,7 +51,8 @@ async function send(choice: NotificationChoice): Promise<void> {
     keys: { p256dh: toBase64(subscription.getKey("p256dh")), auth: toBase64(subscription.getKey("auth")) },
     city: { name: choice.city.name, latitude: choice.city.latitude, longitude: choice.city.longitude },
     rain: choice.rain,
-    alerts: choice.alerts
+    alerts: choice.alerts,
+    waves: choice.waves ?? false
   });
 }
 

@@ -51,7 +51,9 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
       plates: geojson(EMPTY),
       tracks: geojson(EMPTY),
       events: geojson(EMPTY),
-      selected: geojson(EMPTY)
+      selected: geojson(EMPTY),
+      waves: geojson(EMPTY),
+      shape: geojson(EMPTY)
     },
     layers: [
       { id: "land", type: "background", paint: { "background-color": LAND } },
@@ -247,6 +249,58 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
         type: "line",
         source: "station-path",
         paint: { "line-color": "#5b2fb0", "line-width": 1.8, "line-opacity": 0.7, "line-dasharray": [2, 2] }
+      },
+      {
+        id: "wave-glow",
+        type: "line",
+        source: "waves",
+        filter: ["==", ["get", "wave"], "slow"],
+        paint: { "line-color": "#d8402f", "line-width": 16, "line-opacity": 0.25, "line-blur": 8 }
+      },
+      {
+        id: "wave",
+        type: "line",
+        source: "waves",
+        filter: ["has", "wave"],
+        paint: {
+          "line-color": ["match", ["get", "wave"], "slow", "#d8402f", "#ffb400"],
+          "line-width": ["match", ["get", "wave"], "slow", 3.5, 2]
+        }
+      },
+      {
+        id: "wave-city",
+        type: "circle",
+        source: "waves",
+        filter: ["has", "label"],
+        paint: { "circle-radius": 7, "circle-color": "#ffd257", "circle-stroke-color": "#1b1d4a", "circle-stroke-width": 2.5 }
+      },
+      {
+        id: "wave-city-name",
+        type: "symbol",
+        source: "waves",
+        filter: ["has", "label"],
+        layout: {
+          "text-field": ["get", "label"],
+          "text-font": BOLD,
+          "text-size": 15,
+          "text-anchor": "top",
+          "text-offset": [0, 0.8],
+          "text-allow-overlap": true
+        },
+        paint: { "text-color": "#1b1d4a", "text-halo-color": "#fff", "text-halo-width": 2 }
+      },
+      {
+        id: "shape-fill",
+        type: "fill",
+        source: "shape",
+        paint: { "fill-color": ["get", "color"], "fill-opacity": 0.45 }
+      },
+      {
+        id: "shape-line",
+        type: "line",
+        source: "shape",
+        layout: { "line-join": "round" },
+        paint: { "line-color": ["get", "color"], "line-width": 3 }
       },
       {
         id: "recent",

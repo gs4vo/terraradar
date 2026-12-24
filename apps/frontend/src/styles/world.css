@@ -549,3 +549,43 @@
   margin: 0;
   padding: 0;
 }
+.wave-chip {
+  background: #d8402f !important;
+  color: #fff !important;
+}
+.quake-waves {
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.quake-waves h3 {
+  font-size: 18px;
+}
+.quake-waves p {
+  margin-top: 6px;
+  line-height: 1.45;
+}
+.quake-waves .pill {
+  margin: 10px 0 6px;
+}
+.countdown {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.what-if-intro {
+  padding: 4px 0 8px;
+  line-height: 1.45;
+}
+.what-if-cover {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.what-if-cover ~ p {
+  margin-top: 8px;
+  line-height: 1.45;
+}
+.what-if-cover ~ .pill {
+  display: grid;
+  margin-top: 14px;
+}

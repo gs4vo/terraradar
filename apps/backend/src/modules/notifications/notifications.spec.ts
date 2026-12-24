@@ -8,7 +8,9 @@ import { AlertsService } from "../alerts/alerts.service";
 import { AlertWithArea } from "../alerts/alerts.types";
 import { ForecastService } from "../forecast/forecast.service";
 import { Forecast } from "../forecast/forecast.types";
-import { Message, rainMessage } from "./messages";
+import { WorldService } from "../world/world.service";
+import { WorldEvent } from "../world/world.types";
+import { Message, rainMessage, waveMessage } from "./messages";
 import { isPushEndpoint, NotificationsService } from "./notifications.service";
 import { SubscriptionsStore } from "./subscriptions.store";
 
@@ -57,10 +59,12 @@ async function setup() {
   const config = { get: (key: string) => (key === "DATA_DIR" ? dir : undefined) } as unknown as ConfigService;
   const store = new SubscriptionsStore(config);
   const alerts: AlertWithArea[] = [];
+  const quakes: WorldEvent[] = [];
   const service = new Recorder(
     store,
     { getForecast: async () => forecast({ 16: 80 }) } as unknown as ForecastService,
     { all: () => ({ updatedAt: null, alerts }) } as unknown as AlertsService,
+    { quakes: () => quakes } as unknown as WorldService,
     config
   );
   const subscribe = () =>
@@ -71,7 +75,7 @@ async function setup() {
       rain: true,
       alerts: true
     });
-  return { dir, config, store, alerts, service, subscribe };
+  return { dir, config, store, alerts, quakes, service, subscribe };
 }
 
 test("chuva é avisada uma vez por dia, de manhã, e tenta de novo se o envio falhar", async () => {
@@ -114,4 +118,33 @@ test("inscrições e chaves sobrevivem a uma reinicialização, em arquivo priva
   assert.equal((await stat(join(dir, "notifications.json"))).mode & 0o777, 0o600);
   await service.unsubscribe("https://fcm.googleapis.com/fcm/send/abc");
   assert.equal((JSON.parse(await readFile(join(dir, "notifications.json"), "utf8")) as { subscriptions: unknown[] }).subscriptions.length, 0);
+});
+
+const japan = (change: Partial<WorldEvent> = {}): WorldEvent => ({
+  id: "jp", kind: "quake", title: "Terremoto", place: "Japão", time: "2026-12-24T15:00:00Z", latitude: 38, longitude: 142, magnitude: 7.1, url: "", ...change
+});
+
+test("avisa antes de as ondas passarem, só dos terremotos fortes e distantes", () => {
+  const city = { name: "São Paulo", latitude: -23.55, longitude: -46.63 };
+  const now = Date.parse("2026-12-24T15:30:00Z");
+  const message = waveMessage(city, [japan({ id: "fraco", magnitude: 5.9 }), japan()], now)!;
+  assert.equal(message.quake, "jp");
+  const minutes = Number(/uns (\d+) minutos/.exec(message.body)![1]);
+  assert.ok(minutes > 40 && minutes < 58, String(minutes));
+  assert.equal(waveMessage(city, [japan()], Date.parse("2026-12-24T16:25:00Z")), null);
+  assert.equal(waveMessage(city, [japan({ latitude: -30, longitude: -60 })], Date.parse("2026-12-24T15:01:00Z")), null);
+});
+
+test("cada terremoto é avisado uma vez, e só a quem pediu", async () => {
+  const { service, subscribe, store, quakes } = await setup();
+  await subscribe();
+  quakes.push(japan());
+  service.sent = [];
+  const now = Date.parse("2026-12-24T15:30:00Z");
+  await service.check(now);
+  assert.equal(service.sent.filter(({ tag }) => tag === "ondas").length, 0);
+  store.all()[0]!.waves = true;
+  await service.check(now);
+  await service.check(now + 300_000);
+  assert.equal(service.sent.filter(({ tag }) => tag === "ondas").length, 1);
 });

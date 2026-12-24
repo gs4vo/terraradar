@@ -3,7 +3,9 @@ import { ConfigService } from "@nestjs/config";
 import { sendNotification, WebPushError } from "web-push";
 import { alertsAt, AlertsService } from "../alerts/alerts.service";
 import { ForecastService } from "../forecast/forecast.service";
-import { alertMessage, localTime, Message, rainMessage } from "./messages";
+import { WorldEvent } from "../world/world.types";
+import { WorldService } from "../world/world.service";
+import { alertMessage, localTime, Message, rainMessage, waveMessage } from "./messages";
 import { SubscriptionDto } from "./notifications.dto";
 import { Subscription, SubscriptionsStore } from "./subscriptions.store";
 
@@ -31,6 +33,12 @@ export const isPushEndpoint = (endpoint: string): boolean => {
   return url?.protocol === "https:" && url.port === "" && PUSH_HOSTS.some((host) => host.test(url.hostname));
 };
 
+/** Pela posição do sol na cidade: ninguém quer acordar por uma curiosidade. */
+const isWakingHour = (longitude: number, now: number) => {
+  const hour = new Date(now + longitude * 240_000).getUTCHours();
+  return hour >= 8 && hour < 22;
+};
+
 @Injectable()
 export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(NotificationsService.name);
@@ -42,6 +50,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     private readonly store: SubscriptionsStore,
     private readonly forecasts: ForecastService,
     private readonly inmet: AlertsService,
+    private readonly world: WorldService,
     config: ConfigService
   ) {
     const site = config.get<string>("CORS_ORIGIN")?.split(",")[0]?.trim();
@@ -62,7 +71,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     return this.store.getKeys().publicKey;
   }
 
-  async subscribe({ endpoint, keys, city, rain, alerts }: SubscriptionDto): Promise<void> {
+  async subscribe({ endpoint, keys, city, rain, alerts, waves }: SubscriptionDto): Promise<void> {
     if (!isPushEndpoint(endpoint)) throw new BadRequestException("Serviço de notificação desconhecido");
     await this.ready();
     const known = this.store.get(endpoint);
@@ -78,6 +87,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       city: place,
       rain,
       alerts,
+      waves,
+      lastWave: known?.lastWave,
       rainCheckedOn: sameCity ? known?.rainCheckedOn : undefined,
       // O que vale agora já está na tela de quem se inscreve: só os próximos viram notificação.
       seenAlerts: sameCity && known?.alerts ? known.seenAlerts : this.alertsFor(place).map((alert) => alert.id)
@@ -85,7 +96,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     await this.store.put(subscription);
 
     if (!known) {
-      const what = [rain && "quando for chover", alerts && "em caso de perigo"].filter(Boolean).join(" e ");
+      const what = [rain && "quando for chover", alerts && "em caso de perigo", waves && "quando um terremoto passar"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " e $1");
       await this.send(subscription, { title: "Notificações ligadas", body: `Você será avisado ${what} em ${place.name}.`, tag: "inicio" }, HOUR_SECONDS);
     }
   }
@@ -102,9 +113,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     try {
       await this.store.load();
       let changed = false;
+      const quakes = this.world.quakes();
       for (const subscription of this.store.all()) {
         try {
-          changed = (await this.checkOne(subscription, now)) || changed;
+          changed = (await this.checkOne(subscription, quakes, now)) || changed;
         } catch (error) {
           this.logger.warn(`Notificação adiada: ${error instanceof Error ? error.message : String(error)}`);
         }
@@ -117,7 +129,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async checkOne(subscription: Subscription, now: number): Promise<boolean> {
+  private async checkOne(subscription: Subscription, quakes: WorldEvent[], now: number): Promise<boolean> {
     const { city } = subscription;
     let changed = false;
 
@@ -136,6 +148,15 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
           subscription.seenAlerts = active.filter((alert) => seen.has(alert.id) || fresh.includes(alert)).map((alert) => alert.id);
           changed = true;
         }
+      }
+    }
+
+    if (subscription.waves) {
+      const message = waveMessage(city, quakes, now);
+      // A curiosidade perde a graça depois que a onda passou: fica pouco tempo na fila.
+      if (message && message.quake !== subscription.lastWave && isWakingHour(city.longitude, now) && (await this.send(subscription, message, 20 * 60))) {
+        subscription.lastWave = message.quake;
+        changed = true;
       }
     }
 

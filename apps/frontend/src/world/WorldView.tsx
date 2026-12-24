@@ -1,25 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 import { ShareDialog } from "../ShareDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchCameras, fetchPasses, fetchSky, fetchWorld, roundCoordinate } from "../lib/api";
+import { fetchCameras, fetchPasses, fetchShapes, fetchSky, fetchWorld, roundCoordinate } from "../lib/api";
 import { bestFirst, Camera, CameraFilter, CAMERA_FILTERS, CAMERAS, matches, STATION_CAMERA, surprise } from "../lib/cameras";
 import { defaultCity } from "../lib/cities";
 import { fetchRadar } from "../lib/radar";
 import { fetchSatellite } from "../lib/satellite";
+import { areaKm2, coverSentence, DisasterShape, moveOutline, sizeSentence } from "../lib/shapes";
+import { Place } from "../lib/sphere";
 import { storiesOf, Story } from "../lib/today";
 import { readStored, writeStored } from "../lib/storage";
 import { City, Forecast, WorldEventKind, WorldSnapshot } from "../lib/types";
 import { useSlot } from "../lib/useSlot";
+import { makesWaves, wavesNow } from "../lib/waves";
 import { ago, EventFilter, isInPeriod, KINDS, Period, sortEvents, stamp, subtitle } from "../lib/worldEvents";
 import { CameraDetail, CameraList, WindyCredit } from "./Cameras";
 import { EventBadge } from "./EventBadge";
 import { EventDetail } from "./EventDetail";
 import { FilmBar, FilmKind } from "./FilmBar";
 import { HALF_FRACTION, isWide, PANEL_WIDTH, PEEK_HEIGHT, SheetState } from "./panel";
+import { QuakeWaves } from "./QuakeWaves";
 import { Sheet } from "./Sheet";
 import { StationDetail } from "./StationDetail";
 import { Stories } from "./Stories";
 import { storyImage } from "./storyImage";
+import { ShapeDetail, ShapeList } from "./WhatIf";
 import { LayerId, Padding, Projection, STATION_ID, WorldMap } from "./WorldMap";
 
 const MINUTE = 60_000;
@@ -88,8 +93,18 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     enabled: cameraFilter !== undefined && tiles !== "" && !hidden
   });
 
+  // "E se fosse aqui?": um desastre real em cima da cidade da pessoa.
+  const [whatIf, setWhatIf] = useState(false);
+  const [placed, setPlaced] = useState<{ shape: DisasterShape; at: Place }>();
+  const { data: shapes, isError: shapesFailed } = useQuery({
+    queryKey: ["shapes"],
+    queryFn: ({ signal }) => fetchShapes(signal),
+    staleTime: 60 * MINUTE,
+    enabled: whatIf && !hidden
+  });
+
   const [tour, setTour] = useState<{ stories: Story[]; index: number }>();
-  const [sharing, setSharing] = useState<Story>();
+  const [sharing, setSharing] = useState<Pick<Story, "kicker" | "title" | "text" | "color">>();
   const story = tour?.stories[tour.index];
 
   const [filter, setFilter] = useState<EventFilter>("all");
@@ -147,7 +162,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
         },
         onPick: pick,
         onTap: () => setLayersOpen(false),
-        onMove: setTiles
+        onMove: setTiles,
+        onDrop: (at) => setPlaced((current) => current && { ...current, at })
       });
     } catch {
       // Sem WebGL não há mapa, mas a lista continua útil.
@@ -161,7 +177,9 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     };
   }, [pick]);
 
-  useEffect(() => mapRef.current?.setEvents(shown, selected), [shown, selected]);
+  // Com a mancha no mapa, os eventos só atrapalhariam a comparação.
+  useEffect(() => mapRef.current?.setEvents(whatIf ? [] : shown, whatIf ? undefined : selected), [shown, selected, whatIf]);
+  useEffect(() => mapRef.current?.setShape(placed?.shape, placed?.at), [placed]);
   useEffect(() => {
     const map = mapRef.current;
     map?.setCameras(cameras?.filter(({ id }) => id !== STATION_CAMERA), camera);
@@ -189,14 +207,33 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   useEffect(() => {
     if (selectedId === STATION_ID) mapRef.current?.flyToStation(padding("half"));
     const target = eventsRef.current.find((event) => event.id === selectedId);
-    if (target) mapRef.current?.flyTo(target, padding("half"));
+    if (!target) return;
+    // Com as ondas ainda viajando, o que interessa é o globo inteiro.
+    if (wavesNow([target], Date.now())) {
+      const minutes = (Date.now() - Date.parse(target.time)) / MINUTE;
+      return mapRef.current?.followWave(target, minutes, readStored<City>("city") ?? defaultCity(), padding("half"), false);
+    }
+    mapRef.current?.flyTo(target, padding("half"));
   }, [selectedId]);
 
   const showFrame = useCallback((index: number) => mapRef.current?.showFrame(index), []);
+  const showWaves = useCallback((minutes: number | undefined, replaying: boolean) => {
+    const map = mapRef.current;
+    const quake = eventsRef.current.find((event) => event.id === selectedId);
+    if (!quake || minutes === undefined) return map?.setWaves();
+    const home = readStored<City>("city") ?? defaultCity();
+    map?.setWaves({ quake, minutes, city: home });
+    if (replaying) map?.followWave(quake, minutes, home, padding("half"), true);
+  }, [selectedId]);
+  const leaveWhatIf = () => {
+    setWhatIf(false);
+    setPlaced(undefined);
+  };
   const toggleFilm = (kind: FilmKind) => {
     setFilmKind(filmKind === kind ? undefined : kind);
     if (filmKind === kind) return;
     setCameraFilter(undefined);
+    leaveWhatIf();
     setSelectedId(undefined);
     setSheet("peek");
     // As nuvens ficam bonitas de longe; a chuva interessa em volta da cidade.
@@ -207,6 +244,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
   const chooseCameras = (next?: CameraFilter) => {
     setCameraFilter(next);
+    leaveWhatIf();
     setOpenCamera(undefined);
     setSelectedId(undefined);
     setFilmKind(undefined);
@@ -221,6 +259,31 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   };
 
   const city = readStored<City>("city") ?? defaultCity();
+  const toggleWhatIf = () => {
+    leaveWhatIf();
+    setWhatIf(!whatIf);
+    setSelectedId(undefined);
+    setFilmKind(undefined);
+    setSheet(whatIf ? "peek" : "half");
+    bodyRef.current?.scrollTo(0, 0);
+    if (whatIf) mapRef.current?.home(padding("peek"));
+    else mapRef.current?.flyToPlace(city.longitude, city.latitude, padding("half"), 5);
+  };
+  const placeShape = (shape: DisasterShape) => {
+    const at = { longitude: city.longitude, latitude: city.latitude };
+    setPlaced({ shape, at });
+    setSheet("half");
+    bodyRef.current?.scrollTo(0, 0);
+    mapRef.current?.flyToShape(shape, at, padding("half"));
+  };
+  const shareShape = ({ shape, at }: { shape: DisasterShape; at: Place }) =>
+    setSharing({
+      kicker: "E se fosse aqui?",
+      title: `${shape.title}${shape.place ? `, ${shape.place}` : ""}`,
+      text: `${coverSentence(moveOutline(shape.outline, at), city)} ${sizeSentence(areaKm2(shape.outline))} Comparação de tamanho, não é previsão.`,
+      color: KINDS[shape.kind].color
+    });
+  const rippling = useMemo(() => wavesNow(events, now), [events, now]);
   const { data: passes } = useQuery({
     queryKey: ["passes", roundCoordinate(city.latitude), roundCoordinate(city.longitude)],
     queryFn: ({ signal }) => fetchPasses(city, signal),
@@ -232,6 +295,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     const forecast = readStored<Array<[string, Forecast]>>("forecasts")?.find(([other]) => other === key)?.[1];
     setFilter("all");
     setCameraFilter(undefined);
+    leaveWhatIf();
     setFilmKind(undefined);
     setSelectedId(undefined);
     setLayersOpen(false);
@@ -274,17 +338,24 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
       <div className="world-top">
         <div className="chips" role="group" aria-label="Tipo de evento">
-          {events.length > 0 && !cameraFilter && (
+          {rippling && !whatIf && !cameraFilter && (
+            <button type="button" className="wave-chip" onClick={() => pick(rippling.id)}>
+              Terremoto atravessando a Terra agora
+            </button>
+          )}
+          {events.length > 0 && !cameraFilter && !whatIf && (
             <button type="button" className="today-chip" onClick={startTour}>
               A Terra hoje
             </button>
           )}
-          <button type="button" className="film-chip" aria-pressed={cameraFilter !== undefined} onClick={() => chooseCameras(cameraFilter ? undefined : "all")}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 13 17H4.5A1.5 1.5 0 0 1 3 15.5zM14.5 11l6-3v8l-6-3z" />
-            </svg>
-            Câmeras ao vivo
-          </button>
+          {!whatIf && (
+            <button type="button" className="film-chip" aria-pressed={cameraFilter !== undefined} onClick={() => chooseCameras(cameraFilter ? undefined : "all")}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 13 17H4.5A1.5 1.5 0 0 1 3 15.5zM14.5 11l6-3v8l-6-3z" />
+              </svg>
+              Câmeras ao vivo
+            </button>
+          )}
           {cameraFilter &&
             CAMERA_FILTERS.map(([option, label]) => (
               <button key={option} type="button" aria-pressed={cameraFilter === option} onClick={() => chooseCameras(option)}>
@@ -293,6 +364,12 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             ))}
           {!cameraFilter && (
             <>
+              <button type="button" className="film-chip" aria-pressed={whatIf} onClick={toggleWhatIf}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 21s-6-5.5-6-10.5a6 6 0 0 1 12 0C18 15.5 12 21 12 21zM12 8v3M12 13.5v.1" />
+                </svg>
+                E se fosse aqui?
+              </button>
               <button type="button" className="film-chip" aria-pressed={filmKind === "radar"} onClick={() => toggleFilm("radar")}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M7 15a4.5 4.5 0 0 1 .5-9A5.5 5.5 0 0 1 18 8a3.5 3.5 0 0 1 0 7M8 18l-1 3M12.5 15l-1.5 6M17 18l-1 3" />
@@ -305,7 +382,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
                 </svg>
                 Satélite
               </button>
-              {FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
+              {!whatIf && FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
                 <button
                   key={option}
                   type="button"
@@ -400,7 +477,11 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
         state={sheet}
         onState={setSheet}
         header={
-          cameras ? (
+          whatIf ? (
+            <div className="sheet-header">
+              <h1>E se fosse aqui?</h1>
+            </div>
+          ) : cameras ? (
             <div className="sheet-header">
               <h1>{cameras.length} {cameras.length === 1 ? "câmera" : "câmeras"}</h1>
               <button type="button" className="pill" onClick={surpriseMe}>
@@ -430,14 +511,24 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
         }
       >
         <div className="sheet-body" ref={bodyRef}>
-          {selectedId === STATION_ID ? (
+          {whatIf ? (
+            placed ? (
+              <ShapeDetail shape={placed.shape} at={placed.at} city={city} onBack={() => setPlaced(undefined)} onShare={() => shareShape(placed)} />
+            ) : (
+              <ShapeList shapes={shapes} failed={shapesFailed} city={city} onPick={placeShape} />
+            )
+          ) : selectedId === STATION_ID ? (
             <StationDetail points={sky?.station ?? []} backLabel={cameras && "Todas as câmeras"} onBack={() => setSelectedId(undefined)} />
           ) : camera ? (
             <CameraDetail camera={camera} now={now} onBack={() => setOpenCamera(undefined)} />
           ) : cameras ? (
             <CameraList cameras={bestFirst(cameras, now)} now={now} onPick={pick} />
           ) : selected ? (
-            <EventDetail event={selected} all={events} now={now} onBack={() => setSelectedId(undefined)} />
+            <EventDetail event={selected} all={events} now={now} onBack={() => setSelectedId(undefined)}>
+              {selectedId && makesWaves(selected) && (
+                <QuakeWaves key={selected.id} quake={selected} city={city} onMinute={showWaves} />
+              )}
+            </EventDetail>
           ) : (
             <>
               {pending && (
@@ -462,7 +553,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               </ul>
             </>
           )}
-          {cameras ? (
+          {whatIf ? null : cameras ? (
             !camera && (
               <>
                 <p className="note">Câmeras que os próprios donos deixam abertas para todos. Se uma sair do ar, tente mais tarde.</p>

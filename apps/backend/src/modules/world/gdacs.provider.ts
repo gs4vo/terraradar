@@ -78,7 +78,7 @@ function utc(date?: string): string | undefined {
 }
 
 /** "Brasil, Bolívia, Colômbia e mais 5 países", com o Brasil na frente. */
-function countries(list: string): string | undefined {
+export function countries(list: string): string | undefined {
   const names = list.split(",").flatMap((name) => (name.trim() ? [translateName(name.trim())] : []));
   names.sort((a, b) => Number(b === "Brasil") - Number(a === "Brasil"));
   const hidden = names.length - MAX_COUNTRIES;

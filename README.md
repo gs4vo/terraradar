@@ -59,7 +59,7 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Previsão e busca de cidades | [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) e GeoNames |
 | Lista de cidades do Brasil | IBGE |
 | Avisos de tempo severo no Brasil | [INMET](https://avisos.inmet.gov.br/) |
-| Enchentes e secas | [GDACS](https://www.gdacs.org/) (ONU e Comissão Europeia) |
+| Enchentes, secas e contornos dos desastres | [GDACS](https://www.gdacs.org/) (ONU e Comissão Europeia) |
 | Tsunamis, aurora e tempestade solar | [NOAA](https://www.noaa.gov/) |
 | Rota da Estação Espacial | [NASA](https://www.nasa.gov/) |
 | Qualidade do ar | Copernicus (CAMS), pelo Open-Meteo |

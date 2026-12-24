@@ -24,6 +24,7 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `GET /api/cities/reverse?lat&lon` | A cidade de um ponto |
 | `GET /api/alerts?lat&lon` | Avisos do INMET que valem para um ponto do Brasil |
 | `GET /api/world` | Todos os eventos do mundo e a situação de cada fonte |
+| `GET /api/world/shapes` | Contornos dos desastres de agora, para o "E se fosse aqui?" |
 | `GET /api/world/sky` | Aurora, tempestade solar e a rota da Estação Espacial nas próximas 4 horas |
 | `GET /api/world/satellite` | Horários das fotos de satélite das últimas 5 horas |
 | `GET /api/cameras?tiles` | Câmeras do catálogo da Windy em blocos do mapa; vazio sem `WINDY_API_KEY` |

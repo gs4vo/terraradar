@@ -108,6 +108,10 @@ export class WorldService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  quakes(): WorldEvent[] {
+    return this.state.quakes.events;
+  }
+
   async refresh(): Promise<void> {
     await Promise.all((Object.keys(this.loaders) as WorldSourceId[]).map((id) => this.refreshSource(id)));
   }
