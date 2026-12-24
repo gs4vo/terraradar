@@ -45,8 +45,6 @@ const DAILY = [
   "sunset"
 ];
 
-/** Folga para que uma resposta guardada por algumas horas ainda cubra as próximas 24. */
-const HOURS_AHEAD = 48;
 const COASTAL_KM = 15;
 
 @Injectable()
@@ -99,7 +97,7 @@ export function toForecast(response: OpenMeteoResponse, coastal: boolean, fetche
       code: now("weather_code"),
       isDay: now("is_day") === 1
     },
-    hours: hourTimes.slice(start, start + HOURS_AHEAD).map((time, offset) => {
+    hours: hourTimes.slice(start).map((time, offset) => {
       const index = start + offset;
       return {
         time,

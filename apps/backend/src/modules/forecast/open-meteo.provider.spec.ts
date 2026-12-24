@@ -16,6 +16,7 @@ test("as horas começam na hora atual do lugar", () => {
   const forecast = toForecast(response, false);
   assert.equal(forecast.hours[0]?.time, "2026-12-23T20:00");
   assert.equal(forecast.hours[0]?.temperature, 20);
+  assert.equal(forecast.hours.at(-1)?.time, "2026-12-24T23:00");
   assert.equal(forecast.now.isDay, false);
   assert.equal(forecast.elevation, 760);
 });

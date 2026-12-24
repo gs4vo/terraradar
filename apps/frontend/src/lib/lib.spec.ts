@@ -3,7 +3,7 @@ import test from "node:test";
 import { rankActivities } from "./activities";
 import { defaultCity } from "./cities";
 import { makeForecast } from "./fixtures";
-import { alignForecast, dayLabel, rainSentence } from "./forecast";
+import { alignForecast, dayLabel, dayRainSentence, rainSentence } from "./forecast";
 import { WorldEvent } from "./types";
 import { ago, facts, isInPeriod, sortEvents } from "./worldEvents";
 
@@ -33,6 +33,19 @@ test("frase da chuva", () => {
 
   const raining = makeForecast((_, index) => (index < 3 ? { rainChance: 90, code: 63 } : {}));
   assert.equal(rainSentence(raining.hours.slice(0, 24), raining.now), "Deve parar hoje às 3h.");
+});
+
+test("horas de chuva de um dia", () => {
+  const sentence = (chance: (hour: number) => number, from = 0) =>
+    dayRainSentence(makeForecast((_, index) => ({ rainChance: chance(index) })).hours.slice(from, 24));
+  assert.equal(sentence(() => 5), "Sem chuva prevista.");
+  assert.equal(sentence((h) => (h === 15 ? 35 : 0)), "Chuva pouco provável. Maior chance às 15h, de 35%.");
+  assert.equal(sentence((h) => (h >= 14 && h < 18 ? 70 : 0)), "Chuva provável das 14h às 18h.");
+  assert.equal(sentence((h) => ({ 16: 46, 17: 51, 18: 49, 19: 37 })[h] ?? 0), "Chuva provável das 16h às 19h.");
+  assert.equal(sentence((h) => (h < 3 || h >= 21 ? 70 : 0)), "Chuva provável das 0h às 3h e das 21h à meia-noite.");
+  assert.equal(sentence((h) => (h % 6 === 0 ? 70 : 0)), "Chuva provável das 0h às 1h e das 6h às 7h, e de novo mais tarde.");
+  assert.equal(sentence(() => 90), "Chuva provável o dia todo.");
+  assert.equal(sentence(() => 90, 20), "Chuva provável até o fim do dia.");
 });
 
 test("nome do dia", () => {

@@ -17,7 +17,7 @@ Não há banco de dados nem contas. O Redis só guarda respostas por um tempo; s
 
 | Rota | O que devolve |
 | --- | --- |
-| `GET /api/forecast?lat&lon` | Agora, 48 horas e 8 dias, no horário do lugar |
+| `GET /api/forecast?lat&lon` | Agora e 8 dias, com todas as horas, no horário do lugar |
 | `GET /api/cities/search?q` | Até 8 cidades, com o Brasil e as maiores primeiro |
 | `GET /api/cities/reverse?lat&lon` | A cidade de um ponto |
 | `GET /api/world` | Todos os eventos do mundo e a situação de cada fonte |

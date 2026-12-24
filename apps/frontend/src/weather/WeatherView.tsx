@@ -71,9 +71,10 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
           )}
           {forecast && (
             <div className="columns">
-              <section>
+              <section className="week">
                 <h2>Próximos 7 dias</h2>
-                <Days days={forecast.days} />
+                <p>Toque em um dia para ver a chuva hora a hora.</p>
+                <Days key={city.id} days={forecast.days} hours={forecast.hours} />
               </section>
               <section className="good-time">
                 <h2>Boa hora para</h2>
