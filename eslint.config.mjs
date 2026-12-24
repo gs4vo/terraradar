@@ -14,6 +14,10 @@ export default tseslint.config(
     ]
   },
   js.configs.recommended,
+  {
+    files: ["apps/frontend/public/sw.js"],
+    languageOptions: { globals: globals.serviceworker }
+  },
   ...tseslint.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],

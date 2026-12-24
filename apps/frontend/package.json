@@ -11,21 +11,17 @@
     "test": "tsx --test src/**/*.spec.ts"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
     "@tanstack/react-query": "^5.90.7",
-    "lucide-react": "^0.468.0",
     "maplibre-gl": "^6.13.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "zustand": "^5.0.8"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.3",
     "@types/geojson": "^7946.0.16",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^5.1.0",
-    "postcss": "^8.5.6",
-    "tailwindcss": "^4.3.3",
     "vite": "^7.2.2"
   }
 }

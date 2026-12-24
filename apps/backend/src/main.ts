@@ -3,16 +3,18 @@ import { ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { NestFactory } from "@nestjs/core";
 import helmet from "helmet";
+import { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    bufferLogs: true
-  });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
   const corsOrigin = config.get<string>("CORS_ORIGIN");
 
+  // O IP real chega pelo proxy (Nginx/Caddy). Sem isto, todos os visitantes dividiriam o mesmo limite de acessos.
+  app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
+  app.enableShutdownHooks();
   app.setGlobalPrefix("api");
   app.use(helmet());
   app.enableCors({

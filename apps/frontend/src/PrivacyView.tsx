@@ -1,0 +1,40 @@
+import { navigate, pathOf } from "./lib/router";
+
+export default function PrivacyView() {
+  return (
+    <main className="privacy wrap">
+      <a
+        href={pathOf("clima")}
+        onClick={(event) => {
+          event.preventDefault();
+          navigate("clima");
+        }}
+      >
+        Voltar para o clima
+      </a>
+      <h1>Privacidade</h1>
+      <p>O Terra Radar não tem cadastro, anúncios nem ferramentas que acompanham o que você faz.</p>
+      <h2>Sua localização</h2>
+      <p>
+        Só é usada se você tocar em “Usar minha localização” e permitir. Antes de sair do seu aparelho, ela é arredondada
+        para cerca de 1 km. O servidor usa esse ponto para descobrir o nome da cidade e buscar a previsão, e guarda só o
+        resultado, sem ligação com você.
+      </p>
+      <h2>O que fica no seu aparelho</h2>
+      <p>
+        A cidade escolhida, as favoritas e as últimas previsões e eventos, para o app abrir na hora. Para apagar, limpe
+        os dados do site no navegador.
+      </p>
+      <h2>Quem mais participa</h2>
+      <p>
+        A previsão vem do Open-Meteo e os nomes de lugares, do OpenStreetMap: eles recebem o ponto aproximado pelo nosso
+        servidor, sem saber quem pediu. Na tela Mundo, seu navegador baixa o mapa direto do OpenFreeMap, que vê seu
+        endereço de internet, como qualquer site que você visita.
+      </p>
+      <p>
+        Como todo servidor, o nosso pode manter por um tempo registros técnicos de acesso, usados apenas para segurança e
+        manutenção.
+      </p>
+    </main>
+  );
+}

@@ -3,78 +3,31 @@ services:
     build:
       context: .
       dockerfile: apps/frontend/Dockerfile
-      args:
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:3000/api}
-        VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
-        VITE_MAP_PROJECTION: ${VITE_MAP_PROJECTION:-mercator}
     environment:
-      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:3000/api}
-      VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
-      VITE_MAP_PROJECTION: ${VITE_MAP_PROJECTION:-mercator}
+      API_PROXY: http://backend:3000
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
     depends_on:
       - backend
-    develop:
-      watch:
-        - action: sync
-          path: ./apps/frontend/src
-          target: /app/apps/frontend/src
-        - action: rebuild
-          path: ./package-lock.json
 
   backend:
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
     environment:
-      NODE_ENV: development
       PORT: 3000
-      DATABASE_URL: postgresql://world_monitor:world_monitor@postgres:5432/world_monitor
       REDIS_URL: redis://redis:6379
-      CORS_ORIGIN: http://localhost:5173
-      NOMINATIM_USER_AGENT: WorldMonitor/0.1 local-development
-      RESTCOUNTRIES_API_KEY: ${RESTCOUNTRIES_API_KEY:-}
-      NASA_FIRMS_API_KEY: ${NASA_FIRMS_API_KEY:-}
-      OPENSKY_USERNAME: ${OPENSKY_USERNAME:-}
-      OPENSKY_PASSWORD: ${OPENSKY_PASSWORD:-}
-      TOMTOM_API_KEY: ${TOMTOM_API_KEY:-}
-      HERE_API_KEY: ${HERE_API_KEY:-}
-      AISSTREAM_API_KEY: ${AISSTREAM_API_KEY:-}
+      NOMINATIM_USER_AGENT: ${NOMINATIM_USER_AGENT:-TerraRadar/1.0}
     ports:
       - "${BACKEND_PORT:-3000}:3000"
     depends_on:
-      postgres:
-        condition: service_healthy
       redis:
         condition: service_healthy
 
-  postgres:
-    image: postgis/postgis:16-3.4
-    environment:
-      POSTGRES_DB: world_monitor
-      POSTGRES_USER: world_monitor
-      POSTGRES_PASSWORD: world_monitor
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U world_monitor -d world_monitor"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
-
-volumes:
-  postgres_data:

@@ -39,11 +39,11 @@ usage() {
 Uso: ./deploy-vps.sh <comando> [opções]
 
 Comandos:
-  init [domínio] [e-mail]  Cria .env.vps e gera a senha do PostgreSQL
+  init [domínio] [e-mail]  Cria .env.vps com o domínio e o e-mail
   deploy                   Valida, constrói e inicia o Terra Radar
   update                   Executa git pull --ff-only e faz novo deploy
   status                   Mostra o estado dos containers
-  logs [serviço]           Acompanha os logs (web, backend, postgres ou redis)
+  logs [serviço]           Acompanha os logs (web, backend ou redis)
   restart [serviço]        Reinicia todo o stack ou apenas um serviço
   stop                     Para os containers sem apagar os dados
   doctor                   Verifica Docker, configuração, DNS e portas
@@ -121,18 +121,15 @@ ensure_env() {
   [[ -f "$ENV_FILE" ]] || die "Arquivo .env.vps não encontrado. Execute './deploy-vps.sh init' primeiro."
   chmod 600 "$ENV_FILE"
 
-  local domain email password user_agent
+  local domain email user_agent
   domain="$(env_value TERRA_RADAR_DOMAIN)"
   email="$(env_value ACME_EMAIL)"
-  password="$(env_value POSTGRES_PASSWORD)"
   user_agent="$(env_value NOMINATIM_USER_AGENT)"
 
   validate_domain "$domain"
   validate_email "$email"
   [[ "$domain" != "terraradar.exemplo.com" ]] || die "Substitua o domínio de exemplo em .env.vps."
   [[ "$email" != "contato@exemplo.com" ]] || die "Substitua o e-mail de exemplo em .env.vps."
-  [[ -n "$password" && "$password" != "ALTERE_ESTA_SENHA" ]] || die "Defina POSTGRES_PASSWORD em .env.vps."
-  [[ ${#password} -ge 24 ]] || die "POSTGRES_PASSWORD deve possuir pelo menos 24 caracteres."
   [[ -n "$user_agent" && "$user_agent" == *"@"* ]] || die "NOMINATIM_USER_AGENT precisa incluir um e-mail de contato."
 }
 
@@ -143,9 +140,6 @@ init_env() {
   [[ -f "$ENV_FILE" ]] && die ".env.vps já existe. Para evitar sobrescrever segredos, edite-o manualmente."
   cp "$ENV_EXAMPLE" "$ENV_FILE"
   chmod 600 "$ENV_FILE"
-
-  require_command openssl "Instale o pacote openssl para gerar uma senha segura."
-  set_env_value POSTGRES_PASSWORD "$(openssl rand -hex 32)"
 
   if [[ -n "$domain" ]]; then
     validate_domain "$domain"
@@ -158,7 +152,7 @@ init_env() {
     set_env_value NOMINATIM_USER_AGENT "TerraRadar/1.0-$email"
   fi
 
-  info "Arquivo .env.vps criado com senha segura."
+  info "Arquivo .env.vps criado."
   if [[ -z "$domain" || -z "$email" ]]; then
     warn "Edite .env.vps e informe TERRA_RADAR_DOMAIN e ACME_EMAIL antes do deploy."
   else

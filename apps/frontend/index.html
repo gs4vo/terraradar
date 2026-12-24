@@ -2,16 +2,32 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Terra Radar: clima e previsão</title>
     <meta
       name="description"
-      content="Terra Radar, um mapa de inteligência global para eventos ambientais e geográficos em tempo real."
+      content="A previsão do tempo da sua cidade em uma paisagem viva, e um mapa com os terremotos, ciclones, vulcões e incêndios do mundo agora."
     />
-    <link rel="icon" type="image/png" href="/terraradar.png" />
-    <title>Terra Radar</title>
+    <meta name="theme-color" content="#14163f" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Terra Radar" />
+    <meta property="og:title" content="Terra Radar" />
+    <meta property="og:description" content="Clima, previsão e o que está acontecendo no mundo agora." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:url" content="https://terraradar.com.br/" />
+    <meta property="og:image" content="https://terraradar.com.br/icon-512.png" />
+    <style>
+      html {
+        background: #14163f;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>O Terra Radar precisa de JavaScript para mostrar a previsão.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

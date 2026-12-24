@@ -1,49 +1,29 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { ThrottlerModule } from "@nestjs/throttler";
-import { AirQualityModule } from "./modules/air-quality/air-quality.module";
-import { CountryModule } from "./modules/country/country.module";
-import { EarthquakeModule } from "./modules/earthquake/earthquake.module";
-import { EventsModule } from "./modules/events/events.module";
-import { FireModule } from "./modules/fire/fire.module";
-import { FlightModule } from "./modules/flight/flight.module";
-import { MapModule } from "./modules/map/map.module";
-import { MaritimeModule } from "./modules/maritime/maritime.module";
-import { NaturalEventsModule } from "./modules/natural-events/natural-events.module";
-import { SatelliteModule } from "./modules/satellite/satellite.module";
-import { SearchModule } from "./modules/search/search.module";
-import { TrafficModule } from "./modules/traffic/traffic.module";
-import { WeatherModule } from "./modules/weather/weather.module";
-import { InfraModule } from "./common/infra.module";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AppController } from "./app.controller";
+import { isPrivateAddress } from "./common/http/private-address";
+import { InfraModule } from "./common/infra.module";
+import { CitiesModule } from "./modules/cities/cities.module";
+import { ForecastModule } from "./modules/forecast/forecast.module";
+import { WorldModule } from "./modules/world/world.module";
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: [".env", "../../.env"]
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: [".env", "../../.env"] }),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 120 }],
+      // Se o proxy não informar o IP do visitante, todos chegam com o mesmo endereço interno:
+      // melhor não limitar do que bloquear todo mundo junto.
+      skipIf: (context) => isPrivateAddress(context.switchToHttp().getRequest<{ ip?: string }>().ip)
     }),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60_000,
-        limit: 180
-      }
-    ]),
     InfraModule,
-    WeatherModule,
-    EarthquakeModule,
-    CountryModule,
-    EventsModule,
-    SearchModule,
-    MapModule,
-    FireModule,
-    FlightModule,
-    SatelliteModule,
-    AirQualityModule,
-    TrafficModule,
-    MaritimeModule,
-    NaturalEventsModule
+    ForecastModule,
+    CitiesModule,
+    WorldModule
   ],
-  controllers: [AppController]
+  controllers: [AppController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }]
 })
 export class AppModule {}
