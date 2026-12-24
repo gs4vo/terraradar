@@ -5,6 +5,7 @@ import { InmetProvider } from "./inmet.provider";
 
 @Module({
   controllers: [AlertsController],
-  providers: [AlertsService, InmetProvider]
+  providers: [AlertsService, InmetProvider],
+  exports: [AlertsService]
 })
 export class AlertsModule {}

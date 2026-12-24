@@ -331,3 +331,23 @@
     border-radius: 10px 0 0;
   }
 }
+.layers-panel > button {
+  width: 100%;
+  margin: 6px 0;
+  border-radius: 22px;
+  background: var(--line);
+  font-size: 15px;
+  font-weight: 600;
+}
+.layers-panel p {
+  padding: 6px 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.event-detail .alert {
+  border: 0;
+}
+.event-detail .facts + p {
+  margin-top: 16px;
+}

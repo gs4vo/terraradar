@@ -2,8 +2,8 @@ import type { Feature, Polygon, Position } from "geojson";
 
 const RAD = Math.PI / 180;
 
-/** Metade do planeta que está no escuro neste instante. */
-export function nightSide(at = Date.now()): Feature<Polygon> {
+/** Onde o sol está a pino, em radianos. */
+export function sunAt(at: number): { declination: number; noon: number } {
   const day = at / 86_400_000 + 2440587.5 - 2451545;
   const anomaly = (357.529 + 0.98560028 * day) * RAD;
   const longitude = (280.459 + 0.98564736 * day + 1.915 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly)) * RAD;
@@ -11,7 +11,12 @@ export function nightSide(at = Date.now()): Feature<Polygon> {
   const declination = Math.asin(Math.sin(tilt) * Math.sin(longitude));
   const ascension = Math.atan2(Math.cos(tilt) * Math.sin(longitude), Math.cos(longitude));
   const greenwich = (18.697374558 + 24.06570982441908 * day) * 15 * RAD;
-  const noon = ascension - greenwich;
+  return { declination, noon: ascension - greenwich };
+}
+
+/** Metade do planeta que está no escuro neste instante. */
+export function nightSide(at = Date.now()): Feature<Polygon> {
+  const { declination, noon } = sunAt(at);
 
   const ring: Position[] = [];
   for (let x = -180; x <= 180; x += 2) {

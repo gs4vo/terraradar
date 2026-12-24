@@ -8,7 +8,7 @@ Como o Terra Radar funciona por dentro e onde mexer. Para rodar e publicar, veja
 celular ── Nginx ── Caddy ─┬─ site (React)
                            └─ /api ── backend (NestJS) ── Redis
                                          ├─ Open-Meteo, Nominatim, INMET
-                                         └─ USGS, NASA EONET
+                                         └─ USGS, NASA, GDACS, NOAA
 ```
 
 Não há banco de dados nem contas. O Redis só guarda respostas por um tempo; sem ele, o backend usa a própria memória.
@@ -22,10 +22,11 @@ Não há banco de dados nem contas. O Redis só guarda respostas por um tempo; s
 | `GET /api/cities/reverse?lat&lon` | A cidade de um ponto |
 | `GET /api/alerts?lat&lon` | Avisos do INMET que valem para um ponto do Brasil |
 | `GET /api/world` | Todos os eventos do mundo e a situação de cada fonte |
+| `GET /api/world/sky` | Aurora, tempestade solar e a rota da Estação Espacial nas próximas 4 horas |
 | `GET /api/health` | Se o servidor está de pé |
 
 - **Resposta rápida**: `common/cache/cache.service.ts` devolve o que tem guardado e atualiza por trás. Pedidos iguais ao mesmo tempo viram uma consulta só.
-- **Mundo**: `modules/world/world.service.ts` busca os eventos a cada 5 minutos, com ou sem visitantes. Se uma fonte cai, os últimos dados bons dela continuam no ar.
+- **Mundo**: `modules/world/world.service.ts` busca os eventos de 2 em 2 minutos (tsunamis) até de hora em hora (enchentes e secas), com ou sem visitantes. Se uma fonte cai, os últimos dados bons dela continuam no ar.
 - **Queimadas controladas** ficam de fora dos incêndios (`eonet.provider.ts`).
 - **Textos em português** dos lugares: `modules/world/translate.ts`.
 - **Limite de acessos**: 120 por minuto por visitante. Depende de o Nginx repassar o IP com `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Sem isso o limite não é aplicado, para não bloquear todo mundo junto.
@@ -55,6 +56,7 @@ A cena:
 - **Nova "boa hora para"**: acrescente em `ACTIVITIES` (`lib/activities.ts`) uma nota de 0 a 1 por hora, e o ícone em `weather/Activities.tsx`.
 - **Nova data especial**: a regra vai em `occasionAt` (`scene/occasions.ts`) e o desenho em `drawFestive` (`scene/festive.ts`).
 - **Imagem que aparece ao compartilhar o link**: `apps/frontend/public/preview.jpg` (1200 x 630).
+- **Novo tipo de evento no mapa**: acrescente a fonte em `modules/world` (backend) e o nome, a cor e o ícone em `KINDS` (`lib/worldEvents.ts`). O botão aparece sozinho quando houver algum.
 - **Cores do mapa**: `world/mapStyle.ts`.
 
 ## Funcionamento sem internet

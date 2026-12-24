@@ -43,6 +43,9 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
     sources: {
       planet: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
       night: geojson(nightSide()),
+      alerts: geojson(EMPTY),
+      station: geojson(EMPTY),
+      "station-path": geojson(EMPTY),
       plates: geojson(EMPTY),
       tracks: geojson(EMPTY),
       events: geojson(EMPTY),
@@ -142,6 +145,19 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
         paint: { "fill-color": "#1c2f8f", "fill-opacity": byZoom(5, 0.36, 8, 0), "fill-antialias": false }
       },
       {
+        id: "alert-fill",
+        type: "fill",
+        source: "alerts",
+        paint: { "fill-color": ["get", "color"], "fill-opacity": ["case", ["get", "selected"], 0.6, 0.42] }
+      },
+      {
+        id: "alert-line",
+        type: "line",
+        source: "alerts",
+        layout: { "line-join": "round" },
+        paint: { "line-color": ["get", "edge"], "line-width": ["case", ["get", "selected"], 3.5, 1.2] }
+      },
+      {
         id: "plates",
         type: "line",
         source: "plates",
@@ -225,6 +241,12 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
         paint: { "text-color": "#2c2f5e", "text-halo-color": "#fffaf0", "text-halo-width": 1.6 }
       },
       {
+        id: "station-path",
+        type: "line",
+        source: "station-path",
+        paint: { "line-color": "#5b2fb0", "line-width": 1.8, "line-opacity": 0.7, "line-dasharray": [2, 2] }
+      },
+      {
         id: "recent",
         type: "circle",
         source: "events",
@@ -283,6 +305,22 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
           "text-size": 12.5,
           "text-anchor": "top",
           "text-offset": [0, 1.4],
+          "text-optional": true
+        },
+        paint: { "text-color": "#1b1d4a", "text-halo-color": "#fff", "text-halo-width": 1.6 }
+      },
+      {
+        id: "station",
+        type: "symbol",
+        source: "station",
+        layout: {
+          "icon-image": "station",
+          "icon-allow-overlap": true,
+          "text-field": ["step", ["zoom"], "", 2, "Estação Espacial"],
+          "text-font": BOLD,
+          "text-size": 12.5,
+          "text-anchor": "top",
+          "text-offset": [0, 1.7],
           "text-optional": true
         },
         paint: { "text-color": "#1b1d4a", "text-halo-color": "#fff", "text-halo-width": 1.6 }

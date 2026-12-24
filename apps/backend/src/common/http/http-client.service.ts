@@ -7,7 +7,15 @@ interface RequestOptions {
 
 @Injectable()
 export class HttpClientService {
-  async getJson<T>(url: string, options: RequestOptions = {}): Promise<T> {
+  getJson<T>(url: string, options?: RequestOptions): Promise<T> {
+    return this.request(url, (response) => response.json() as Promise<T>, options);
+  }
+
+  getText(url: string, options?: RequestOptions): Promise<string> {
+    return this.request(url, (response) => response.text(), options);
+  }
+
+  private async request<T>(url: string, read: (response: Response) => Promise<T>, options: RequestOptions = {}): Promise<T> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
 
@@ -23,7 +31,7 @@ export class HttpClientService {
         );
       }
 
-      return (await response.json()) as T;
+      return await read(response);
     } catch (error) {
       if (error instanceof ServiceUnavailableException) {
         throw error;

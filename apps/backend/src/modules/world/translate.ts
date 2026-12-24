@@ -36,6 +36,8 @@ const NAMES: Record<string, string> = {
   Louisiana: "Luisiana",
   "Burma (Myanmar)": "Mianmar",
   Turkey: "Turquia",
+  "Democratic Republic of Congo": "República Democrática do Congo",
+  Congo: "Congo",
   "Czech Republic": "Tchéquia",
   "Timor Leste": "Timor-Leste",
   "Northern Mariana Islands": "Ilhas Marianas do Norte",
@@ -140,6 +142,12 @@ export function translatePlace(place: string): string {
     const [, km, direction, name, country] = near;
     const base = `${km} km a ${DIRECTIONS[direction!] ?? direction} de ${name}`;
     return country ? `${base}, ${translateName(country)}` : base;
+  }
+
+  const miles = /^(?:about )?(\d+) miles? ([NSEW]{1,3}|\w+) of (.+)$/i.exec(text);
+  if (miles) {
+    const direction = DIRECTIONS[miles[2]!.toUpperCase()] ?? AREA_NAMES[miles[2]!.toLowerCase()]?.replace(/^Ao? /, "");
+    if (direction) return `${Math.round(Number(miles[1]) * 1.609)} km a ${direction} de ${translatePlace(miles[3]!)}`;
   }
 
   const comma = text.lastIndexOf(", ");

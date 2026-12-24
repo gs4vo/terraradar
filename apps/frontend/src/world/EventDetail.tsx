@@ -1,5 +1,7 @@
 import { WorldEvent } from "../lib/types";
-import { facts, subtitle } from "../lib/worldEvents";
+import { facts, KINDS, subtitle } from "../lib/worldEvents";
+import { AlertText } from "../weather/AlertText";
+import { BackButton } from "./BackButton";
 import { EventBadge } from "./EventBadge";
 
 interface Props {
@@ -12,12 +14,7 @@ interface Props {
 export function EventDetail({ event, all, now, onBack }: Props) {
   return (
     <div className="event-detail">
-      <button type="button" className="back-button" onClick={onBack}>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
-        Todos os eventos
-      </button>
+      <BackButton onBack={onBack} />
       <div className="event-title">
         <EventBadge event={event} />
         <div>
@@ -33,8 +30,19 @@ export function EventDetail({ event, all, now, onBack }: Props) {
           </div>
         ))}
       </dl>
+      {event.kind === "alert" && (
+        <div className="alert">
+          <AlertText risks={event.risks ?? []} advice={event.advice ?? []} />
+        </div>
+      )}
+      {event.kind === "tsunami" && (
+        <p>
+          Este aviso vem dos centros dos Estados Unidos, que cobrem o Pacífico, o Caribe e a América do Norte. Quem está
+          no litoral da região deve seguir as autoridades locais.
+        </p>
+      )}
       <a href={event.url} target="_blank" rel="noopener noreferrer">
-        Ver na fonte ({event.kind === "quake" ? "USGS" : "NASA"})
+        Ver na fonte ({KINDS[event.kind].source})
       </a>
     </div>
   );

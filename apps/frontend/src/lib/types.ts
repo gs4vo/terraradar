@@ -77,7 +77,7 @@ export interface AlertsResponse {
   alerts: WeatherAlert[];
 }
 
-export type WorldEventKind = "quake" | "storm" | "volcano" | "fire";
+export type WorldEventKind = "quake" | "storm" | "volcano" | "fire" | "flood" | "drought" | "alert" | "tsunami";
 
 export interface WorldEvent {
   id: string;
@@ -95,6 +95,37 @@ export interface WorldEvent {
   ended?: boolean;
   track?: Array<[number, number]>;
   hectares?: number;
+  /** Gravidade de avisos, tsunamis, enchentes e secas. */
+  level?: AlertLevel;
+  starts?: string;
+  ends?: string;
+  risks?: string[];
+  advice?: string[];
+  /** Área do aviso, como as coordenadas de um MultiPolygon. */
+  area?: Array<Array<Array<[number, number]>>>;
+}
+
+export interface StationPoint {
+  time: number;
+  longitude: number;
+  latitude: number;
+  altitudeKm: number;
+  speedKmh: number;
+}
+
+export interface Aurora {
+  time: string;
+  /** 0 sem tempestade solar, 5 extrema. */
+  solarStorm: number;
+  /** Chance de 0 a 100. Linhas de 1 grau a partir da latitude 40 até o polo; colunas a partir de -180. */
+  columns: number;
+  north: number[];
+  south: number[];
+}
+
+export interface SkySnapshot {
+  aurora: Aurora | null;
+  station: StationPoint[];
 }
 
 export interface WorldSnapshot {

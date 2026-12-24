@@ -44,9 +44,16 @@ export class AlertsService implements OnModuleInit, OnModuleDestroy {
         new Promise((resolve) => setTimeout(resolve, FIRST_LOAD_WAIT_MS).unref())
       ]);
     }
-    const { updatedAt, alerts } = this.state;
-    if (!updatedAt || Date.now() - Date.parse(updatedAt) > MAX_AGE_MS) return { updatedAt, alerts: [] };
+    const { updatedAt, alerts } = this.all();
     return { updatedAt, alerts: alertsAt(alerts, latitude, longitude, Date.now()) };
+  }
+
+  /** Os avisos do país inteiro que ainda não acabaram. */
+  all(): State {
+    const { updatedAt, alerts } = this.state;
+    const now = Date.now();
+    if (!updatedAt || now - Date.parse(updatedAt) > MAX_AGE_MS) return { updatedAt, alerts: [] };
+    return { updatedAt, alerts: alerts.filter((alert) => Date.parse(alert.ends) > now) };
   }
 
   async refresh(): Promise<void> {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { alertPeriod, LEVEL_NAMES } from "../lib/alerts";
 import { WeatherAlert } from "../lib/types";
+import { AlertText } from "./AlertText";
 
 interface Props {
   alerts: WeatherAlert[];
@@ -90,19 +91,7 @@ function AlertsDialog({ alerts, utcOffsetSeconds, now, onClose }: Props & { onCl
               </span>
               <h3>{alert.title}</h3>
               <p className="alert-period">{alertPeriod(alert, now, utcOffsetSeconds)}</p>
-              {alert.risks.map((risk) => (
-                <p key={risk}>{risk}</p>
-              ))}
-              {alert.advice.length > 0 && (
-                <>
-                  <h4>O que fazer</h4>
-                  <ul>
-                    {alert.advice.map((advice) => (
-                      <li key={advice}>{advice}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
+              <AlertText risks={alert.risks} advice={alert.advice} />
             </article>
           ))}
           <p>

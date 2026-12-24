@@ -1,4 +1,6 @@
-export type WorldEventKind = "quake" | "storm" | "volcano" | "fire";
+import { AlertLevel, Ring } from "../alerts/alerts.types";
+
+export type WorldEventKind = "quake" | "storm" | "volcano" | "fire" | "flood" | "drought" | "alert" | "tsunami";
 
 export interface WorldEvent {
   id: string;
@@ -17,12 +19,44 @@ export interface WorldEvent {
   ended?: boolean;
   track?: Array<[number, number]>;
   hectares?: number;
+  /** Gravidade, de 1 (menor) a 3 (maior): avisos do INMET, tsunamis, enchentes e secas. */
+  level?: AlertLevel;
+  starts?: string;
+  ends?: string;
+  risks?: string[];
+  advice?: string[];
+  /** Área do aviso, no formato MultiPolygon do GeoJSON. */
+  area?: Ring[][];
 }
 
-export type WorldSourceId = "quakes" | "storms" | "land";
+export type WorldSourceId = "quakes" | "storms" | "land" | "disasters" | "tsunamis";
 
 export interface WorldSnapshot {
   updatedAt: string | null;
-  sources: Record<WorldSourceId, { updatedAt: string | null; ok: boolean }>;
+  sources: Record<WorldSourceId | "alerts", { updatedAt: string | null; ok: boolean }>;
   events: WorldEvent[];
+}
+
+/** Um ponto da rota da Estação Espacial. A lista vem de 4 em 4 minutos. */
+export interface StationPoint {
+  time: number;
+  longitude: number;
+  latitude: number;
+  altitudeKm: number;
+  speedKmh: number;
+}
+
+export interface SkySnapshot {
+  aurora: Aurora | null;
+  station: StationPoint[];
+}
+
+export interface Aurora {
+  time: string;
+  /** Escala G da NOAA: 0 sem tempestade solar, 5 extrema. */
+  solarStorm: number;
+  /** Chance de aurora (0 a 100). Linhas de 1 grau a partir da latitude 40 em direção ao polo; colunas a partir de -180. */
+  columns: number;
+  north: number[];
+  south: number[];
 }

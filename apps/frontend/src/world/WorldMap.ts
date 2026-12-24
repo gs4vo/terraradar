@@ -1,10 +1,12 @@
-import { GeoJSONSource, Map as MapLibreMap, PointLike, setWorkerUrl } from "maplibre-gl";
+import { GeoJSONSource, ImageSource, Map as MapLibreMap, PointLike, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection } from "geojson";
 import { prefersReducedMotion } from "../lib/math";
-import { WorldEvent } from "../lib/types";
-import { eventColor, importance, KINDS, magnitudeText } from "../lib/worldEvents";
+import { nextLap, stationAt } from "../lib/station";
+import { Aurora, SkySnapshot, StationPoint, WorldEvent } from "../lib/types";
+import { eventColor, importance, isActive, KINDS, magnitudeText } from "../lib/worldEvents";
+import { auroraImage, MAX_LATITUDE } from "./aurora";
 import { EMPTY, mapStyle } from "./mapStyle";
 import { nightSide } from "./night";
 
@@ -12,9 +14,13 @@ setWorkerUrl(workerUrl);
 
 const DAY = 86_400_000;
 const NIGHT_REFRESH = 60_000;
+const STATION_REFRESH = 1000;
 const TAP_TOLERANCE = 14;
 
-export type LayerId = "night" | "plates" | "tracks";
+/** Escolher a estação funciona como escolher um evento, com este nome. */
+export const STATION_ID = "station";
+
+export type LayerId = "night" | "aurora" | "station" | "plates" | "tracks";
 export type Projection = "globe" | "mercator";
 
 export interface Padding {
@@ -26,8 +32,17 @@ export interface Padding {
 
 const LAYERS: Record<LayerId, string[]> = {
   night: ["night"],
+  aurora: ["aurora"],
+  station: ["station", "station-path"],
   plates: ["plates"],
   tracks: ["track-line", "track-point"]
+};
+
+/** Dois painéis solares e o corpo da estação. */
+export const STATION = {
+  color: "#5b2fb0",
+  symbol:
+    '<path d="M3 6h5v12H3zM16 6h5v12h-5zM3 12h5M16 12h5M8 12h8M10 9h4v6h-4z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>'
 };
 
 const collection = (features: Feature[]): FeatureCollection => ({ type: "FeatureCollection", features });
@@ -41,10 +56,13 @@ const point = (event: WorldEvent, properties: Record<string, unknown>): Feature 
 export class WorldMap {
   private readonly map: MapLibreMap;
   private readonly nightTimer: number;
+  private readonly stationTimer: number;
+  private aurora?: Aurora;
+  private station: StationPoint[] = [];
   private ready = false;
   private events: WorldEvent[] = [];
   private selected?: WorldEvent;
-  private visible: Record<LayerId, boolean> = { night: true, plates: false, tracks: true };
+  private visible: Record<LayerId, boolean> = { night: true, aurora: true, station: true, plates: false, tracks: true };
   private platesLoaded = false;
 
   constructor(
@@ -70,6 +88,7 @@ export class WorldMap {
       void this.addIcons().then(() => {
         this.ready = true;
         this.paint();
+        this.paintSky();
         (Object.keys(LAYERS) as LayerId[]).forEach((layer) => this.setLayer(layer, this.visible[layer]));
         handlers.onReady();
       });
@@ -82,11 +101,19 @@ export class WorldMap {
     this.map.on("mousemove", (event) => {
       this.map.getCanvas().style.cursor = this.hit(event.point.x, event.point.y) ? "pointer" : "";
     });
-    this.nightTimer = window.setInterval(() => this.source("night")?.setData(nightSide()), NIGHT_REFRESH);
+    this.nightTimer = window.setInterval(() => {
+      if (!container.offsetParent) return;
+      this.source("night")?.setData(nightSide());
+      this.paintSky();
+    }, NIGHT_REFRESH);
+    this.stationTimer = window.setInterval(() => {
+      if (this.visible.station && container.offsetParent) this.paintStation();
+    }, STATION_REFRESH);
   }
 
   destroy(): void {
     clearInterval(this.nightTimer);
+    clearInterval(this.stationTimer);
     this.map.remove();
   }
 
@@ -110,13 +137,30 @@ export class WorldMap {
       this.platesLoaded = true;
       this.source("plates")?.setData("/plates.json");
     }
-    LAYERS[layer].forEach((id) => this.map.setLayoutProperty(id, "visibility", visible ? "visible" : "none"));
+    LAYERS[layer].forEach((id) => this.map.getLayer(id) && this.map.setLayoutProperty(id, "visibility", visible ? "visible" : "none"));
   }
 
   setEvents(events: WorldEvent[], selected?: WorldEvent): void {
     this.events = events;
     this.selected = selected;
     this.paint();
+  }
+
+  setSky(sky: SkySnapshot): void {
+    this.aurora = sky.aurora ?? undefined;
+    this.station = sky.station;
+    this.paintSky();
+  }
+
+  flyToStation(padding: Padding): void {
+    const point = stationAt(this.station, Date.now());
+    if (!point) return;
+    this.map.flyTo({
+      center: [point.longitude, point.latitude],
+      zoom: Math.min(Math.max(this.map.getZoom(), 2.2), 4),
+      padding,
+      duration: prefersReducedMotion() ? 0 : 1800
+    });
   }
 
   home(padding: Padding): void {
@@ -134,11 +178,24 @@ export class WorldMap {
   }
 
   flyTo(event: WorldEvent, padding: Padding): void {
+    const duration = prefersReducedMotion() ? 0 : 1800;
+    if (event.area) {
+      const points = event.area.flat(2);
+      const longitudes = points.map(([x]) => x);
+      const latitudes = points.map(([, y]) => y);
+      const camera = this.map.cameraForBounds(
+        [Math.min(...longitudes), Math.min(...latitudes), Math.max(...longitudes), Math.max(...latitudes)],
+        { padding: { top: padding.top + 16, bottom: padding.bottom + 16, left: padding.left + 16, right: padding.right + 16 }, maxZoom: 7 }
+      );
+      // O enquadramento já conta com o painel: a folga guardada de um voo anterior desviaria o centro.
+      if (camera) this.map.flyTo({ ...camera, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration });
+      return;
+    }
     this.map.flyTo({
       center: [event.longitude, event.latitude],
-      zoom: Math.max(Math.min(this.map.getZoom(), 9), event.kind === "storm" ? 3.2 : 4.6),
+      zoom: Math.max(Math.min(this.map.getZoom(), 9), event.kind === "storm" || event.kind === "drought" ? 3.2 : 4.6),
       padding,
-      duration: prefersReducedMotion() ? 0 : 1800
+      duration
     });
   }
 
@@ -153,27 +210,52 @@ export class WorldMap {
       [x + TAP_TOLERANCE, y + TAP_TOLERANCE]
     ];
     const [best] = this.map
-      .queryRenderedFeatures(box, { layers: ["quakes", "icons"] })
+      .queryRenderedFeatures(box, { layers: ["station", "quakes", "icons"] })
       .sort((a, b) => Number(b.properties.importance) - Number(a.properties.importance));
-    return best && String(best.properties.id);
+    // As áreas dos avisos são enormes: só contam quando não há nada em cima.
+    const [area] = best
+      ? []
+      : this.map
+          .queryRenderedFeatures([x, y], { layers: ["alert-fill"] })
+          .sort((a, b) => Number(b.properties.importance) - Number(a.properties.importance));
+    const found = best ?? area;
+    return found && String(found.properties.id);
   }
 
   private paint(): void {
     if (!this.ready) return;
     const now = Date.now();
     // O mais importante por último, para ficar por cima.
-    const features = [...this.events].reverse().map((event) =>
+    const painted = [...this.events].reverse();
+    const features = painted.filter((event) => !event.area).map((event) =>
       point(event, {
         id: event.id,
         kind: event.kind,
         magnitude: event.magnitude ?? 0,
-        label: event.kind === "quake" ? magnitudeText(event.magnitude) : event.title,
+        label: event.kind === "quake" ? magnitudeText(event.magnitude) : event.kind === "flood" || event.kind === "drought" ? `${event.title}: ${event.place ?? ""}` : event.title,
         color: eventColor(event),
         importance: importance(event),
         recent: now - Date.parse(event.time) < DAY
       })
     );
     this.source("events")?.setData(collection(features));
+    this.source("alerts")?.setData(
+      collection(
+        painted
+          .filter((event) => event.area && (isActive(event, now) || event.id === this.selected?.id))
+          .map((event) => ({
+            type: "Feature",
+            properties: {
+              id: event.id,
+              color: eventColor(event),
+              edge: event.level === 1 ? "#b58a00" : event.level === 2 ? "#c25a00" : "#8c0f10",
+              importance: importance(event),
+              selected: event.id === this.selected?.id
+            },
+            geometry: { type: "MultiPolygon", coordinates: event.area! }
+          }))
+      )
+    );
     this.source("tracks")?.setData(
       collection(
         this.events.flatMap(({ track }): Feature[] =>
@@ -187,14 +269,65 @@ export class WorldMap {
       )
     );
     this.source("selected")?.setData(
-      this.selected ? collection([point(this.selected, { magnitude: this.selected.magnitude ?? 5.5 })]) : EMPTY
+      this.selected && !this.selected.area ? collection([point(this.selected, { magnitude: this.selected.magnitude ?? 5.5 })]) : EMPTY
+    );
+  }
+
+  private paintSky(): void {
+    if (!this.ready) return;
+    this.paintStation();
+    this.source("station-path")?.setData(
+      collection([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: nextLap(this.station, Date.now()) } }])
+    );
+
+    const existing = this.map.getSource<ImageSource>("aurora");
+    if (!this.aurora) {
+      if (existing) this.map.setLayoutProperty("aurora", "visibility", "none");
+      return;
+    }
+    const url = auroraImage(this.aurora, Date.now());
+    if (existing) {
+      existing.updateImage({ url });
+      this.setLayer("aurora", this.visible.aurora);
+      return;
+    }
+    this.map.addSource("aurora", {
+      type: "image",
+      url,
+      coordinates: [[-180, MAX_LATITUDE], [180, MAX_LATITUDE], [180, -MAX_LATITUDE], [-180, -MAX_LATITUDE]]
+    });
+    this.map.addLayer(
+      {
+        id: "aurora",
+        type: "raster",
+        source: "aurora",
+        layout: { visibility: this.visible.aurora ? "visible" : "none" },
+        paint: { "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5, 1, 8, 0] }
+      },
+      "alert-fill"
+    );
+  }
+
+  private paintStation(): void {
+    if (!this.ready) return;
+    const now = stationAt(this.station, Date.now());
+    this.source("station")?.setData(
+      now
+        ? collection([
+            {
+              type: "Feature",
+              properties: { id: STATION_ID, importance: 30 },
+              geometry: { type: "Point", coordinates: [now.longitude, now.latitude] }
+            }
+          ])
+        : EMPTY
     );
   }
 
   private async addIcons(): Promise<void> {
     await Promise.all(
-      (["storm", "volcano", "fire"] as const).map(async (kind) => {
-        const { color, symbol } = KINDS[kind];
+      [...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const), "station" as const].map(async (kind) => {
+        const { color, symbol } = kind === "station" ? STATION : KINDS[kind];
         const image = new Image(72, 72);
         image.src = `data:image/svg+xml,${encodeURIComponent(
           `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="${color}" stroke="#fff" stroke-width="2.5"/><g transform="translate(6 6)">${symbol}</g></svg>`

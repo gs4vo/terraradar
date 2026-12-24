@@ -1,20 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchWorld } from "../lib/api";
+import { fetchSky, fetchWorld } from "../lib/api";
 import { readStored, writeStored } from "../lib/storage";
-import { WorldSnapshot } from "../lib/types";
+import { WorldEventKind, WorldSnapshot } from "../lib/types";
 import { useSlot } from "../lib/useSlot";
 import { ago, EventFilter, isInPeriod, KINDS, Period, sortEvents, stamp, subtitle } from "../lib/worldEvents";
 import { EventBadge } from "./EventBadge";
 import { EventDetail } from "./EventDetail";
 import { HALF_FRACTION, isWide, PANEL_WIDTH, PEEK_HEIGHT, SheetState } from "./panel";
 import { Sheet } from "./Sheet";
-import { LayerId, Padding, Projection, WorldMap } from "./WorldMap";
+import { StationDetail } from "./StationDetail";
+import { LayerId, Padding, Projection, STATION_ID, WorldMap } from "./WorldMap";
 
 const MINUTE = 60_000;
-const FILTERS: EventFilter[] = ["all", "quake", "storm", "volcano", "fire"];
+const FILTERS = ["all", ...(Object.keys(KINDS) as WorldEventKind[])] as const;
+const SOLAR_STORMS = ["", "fraca", "moderada", "forte", "severa", "extrema"];
 const LAYER_LABELS: Array<[LayerId, string]> = [
   ["night", "Dia e noite agora"],
+  ["aurora", "Aurora"],
+  ["station", "Estação Espacial"],
   ["plates", "Placas tectônicas"],
   ["tracks", "Rota dos ciclones"]
 ];
@@ -46,12 +50,20 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     enabled: !hidden
   });
 
+  const { data: sky } = useQuery({
+    queryKey: ["sky"],
+    queryFn: ({ signal }) => fetchSky(signal),
+    staleTime: 5 * MINUTE,
+    refetchInterval: 10 * MINUTE,
+    enabled: !hidden
+  });
+
   const [filter, setFilter] = useState<EventFilter>("all");
   const [period, setPeriod] = useState<Period>(7);
   const [selectedId, setSelectedId] = useState<string>();
   const [sheet, setSheet] = useState<SheetState>("peek");
   const [projection, setProjection] = useState<Projection>("globe");
-  const [layers, setLayers] = useState<Record<LayerId, boolean>>({ night: true, plates: false, tracks: true });
+  const [layers, setLayers] = useState<Record<LayerId, boolean>>({ night: true, aurora: true, station: true, plates: false, tracks: true });
   const [layersOpen, setLayersOpen] = useState(false);
   const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "failed">("loading");
 
@@ -59,7 +71,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<WorldMap>(null);
 
-  const events = useMemo(() => sortEvents(data?.events ?? []), [data]);
+  const events = useMemo(() => sortEvents(data?.events ?? [], now), [data, now]);
   const current = useMemo(() => events.filter((event) => isInPeriod(event, period, now)), [events, period, now]);
   const shown = useMemo(
     () => (filter === "all" ? current : current.filter((event) => event.kind === filter)),
@@ -97,6 +109,9 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   }, [pick]);
 
   useEffect(() => mapRef.current?.setEvents(shown, selected), [shown, selected]);
+  useEffect(() => {
+    if (sky) mapRef.current?.setSky(sky);
+  }, [sky]);
   useEffect(() => mapRef.current?.setProjection(projection), [projection]);
   useEffect(() => {
     LAYER_LABELS.forEach(([layer]) => mapRef.current?.setLayer(layer, layers[layer]));
@@ -111,6 +126,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     eventsRef.current = events;
   }, [events]);
   useEffect(() => {
+    if (selectedId === STATION_ID) mapRef.current?.flyToStation(padding("half"));
     const target = eventsRef.current.find((event) => event.id === selectedId);
     if (target) mapRef.current?.flyTo(target, padding("half"));
   }, [selectedId]);
@@ -137,7 +153,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
       <div className="world-top">
         <div className="chips" role="group" aria-label="Tipo de evento">
-          {FILTERS.map((option) => (
+          {FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
             <button
               key={option}
               type="button"
@@ -190,6 +206,24 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               />
             </label>
           ))}
+          {sky && sky.station.length > 0 && layers.station && (
+            <button
+              type="button"
+              onClick={() => {
+                pick(STATION_ID);
+                setLayersOpen(false);
+              }}
+            >
+              Ver onde a estação está
+            </button>
+          )}
+          {sky?.aurora && layers.aurora && (
+            <p>
+              {sky.aurora.solarStorm > 0
+                ? `Tempestade solar ${SOLAR_STORMS[sky.aurora.solarStorm]} agora: a aurora pode ir mais longe dos polos.`
+                : "Sem tempestade solar agora: a aurora fica perto dos polos."}
+            </p>
+          )}
         </div>
       )}
       <p className="map-credit">
@@ -222,7 +256,9 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
         }
       >
         <div className="sheet-body" ref={bodyRef}>
-          {selected ? (
+          {selectedId === STATION_ID ? (
+            <StationDetail points={sky?.station ?? []} onBack={() => setSelectedId(undefined)} />
+          ) : selected ? (
             <EventDetail event={selected} all={events} now={now} onBack={() => setSelectedId(undefined)} />
           ) : (
             <>
@@ -252,7 +288,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             {data?.updatedAt && `Atualizado ${ago(data.updatedAt, now)}${isError ? ", sem conexão agora" : ""}. `}
             {failing && "Uma das fontes está fora do ar; mostramos os últimos dados dela. "}
             Terremotos a partir de magnitude 4 (USGS). Ciclones, vulcões e incêndios da NASA EONET, sem queimadas
-            controladas. Placas: Peter Bird (2003), Hugo Ahlenius e Nordpil.
+            controladas. Avisos do INMET. Enchentes e secas do GDACS (ONU e Comissão Europeia), estimadas por computador.
+            Tsunamis e aurora da NOAA. Rota da Estação Espacial da NASA. Placas: Peter Bird (2003), Hugo Ahlenius e Nordpil.
           </p>
         </div>
       </Sheet>

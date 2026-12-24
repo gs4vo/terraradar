@@ -1,4 +1,4 @@
-import { AlertsResponse, City, Forecast, WorldSnapshot } from "./types";
+import { AlertsResponse, City, Forecast, SkySnapshot, WorldSnapshot } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
 
@@ -26,3 +26,5 @@ export const cityAt = (latitude: number, longitude: number) =>
   get<City>("/cities/reverse", { lat: roundCoordinate(latitude), lon: roundCoordinate(longitude) });
 
 export const fetchWorld = (signal?: AbortSignal) => get<WorldSnapshot>("/world", {}, signal);
+
+export const fetchSky = (signal?: AbortSignal) => get<SkySnapshot>("/world/sky", {}, signal);
