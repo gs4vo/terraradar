@@ -5,6 +5,9 @@ import { HttpClientService } from "../../common/http/http-client.service";
 import { WorldCamera } from "./cameras.types";
 import { clustersUrl, Tile, toCameras } from "./windy";
 
+/** Chave grátis da Windy, no código por escolha do dono do projeto. `WINDY_API_KEY` no ambiente troca por outra. */
+const WINDY_KEY = "4zkGJWbiaIiVajLKIRHR0o6aJ1eaxUML";
+
 const FRESH = 10 * 60;
 const STALE = 30 * 60;
 
@@ -18,7 +21,7 @@ export class CamerasService {
     private readonly cache: CacheService,
     config: ConfigService
   ) {
-    this.key = config.get<string>("WINDY_API_KEY") || undefined;
+    this.key = config.get<string>("WINDY_API_KEY") || WINDY_KEY;
   }
 
   /** Sem a chave da Windy o app mostra só a seleção de câmeras dele. */

@@ -27,7 +27,7 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `GET /api/world/shapes` | Contornos dos desastres de agora, para o "E se fosse aqui?" |
 | `GET /api/world/sky` | Aurora, tempestade solar e a rota da Estação Espacial nas próximas 4 horas |
 | `GET /api/world/satellite` | Horários das fotos de satélite das últimas 5 horas |
-| `GET /api/cameras?tiles` | Câmeras do catálogo da Windy em blocos do mapa; vazio sem `WINDY_API_KEY` |
+| `GET /api/cameras?tiles` | Câmeras do catálogo da Windy em blocos do mapa |
 | `GET /api/world/passes?lat&lon` | Próximas passagens visíveis da Estação Espacial em um lugar |
 | `GET /api/notifications/key`, `PUT /api/notifications`, `POST /api/notifications/off` | Ligar e desligar as notificações de um aparelho |
 | `GET /api/health` | Se o servidor está de pé |
