@@ -25,6 +25,7 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `GET /api/alerts?lat&lon` | Avisos do INMET que valem para um ponto do Brasil |
 | `GET /api/world` | Todos os eventos do mundo e a situação de cada fonte |
 | `GET /api/world/sky` | Aurora, tempestade solar e a rota da Estação Espacial nas próximas 4 horas |
+| `GET /api/world/satellite` | Horários das fotos de satélite das últimas 5 horas |
 | `GET /api/world/passes?lat&lon` | Próximas passagens visíveis da Estação Espacial em um lugar |
 | `GET /api/notifications/key`, `PUT /api/notifications`, `POST /api/notifications/off` | Ligar e desligar as notificações de um aparelho |
 | `GET /api/health` | Se o servidor está de pé |
@@ -62,6 +63,7 @@ A cena:
 - **Imagem que aparece ao compartilhar o link**: `apps/frontend/public/preview.jpg` (1200 x 630).
 - **Novo tipo de evento no mapa**: acrescente a fonte em `modules/world` (backend) e o nome, a cor e o ícone em `KINDS` (`lib/worldEvents.ts`). O botão aparece sozinho quando houver algum.
 - **Quando notificar**: horários e gravidade mínima estão no começo de `modules/notifications/notifications.service.ts`; os textos, em `messages.ts`.
+- **Cartões de "A Terra hoje"**: textos e ordem em `lib/today.ts`; a tela, em `world/Stories.tsx`.
 - **Imagem de compartilhar o tempo**: `scene/postcard.ts`.
 - **Cores do mapa**: `world/mapStyle.ts`.
 

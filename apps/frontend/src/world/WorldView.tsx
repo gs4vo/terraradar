@@ -1,18 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
+import { ShareDialog } from "../ShareDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchSky, fetchWorld } from "../lib/api";
+import { fetchPasses, fetchSky, fetchWorld, roundCoordinate } from "../lib/api";
 import { defaultCity } from "../lib/cities";
 import { fetchRadar } from "../lib/radar";
+import { fetchSatellite } from "../lib/satellite";
+import { storiesOf, Story } from "../lib/today";
 import { readStored, writeStored } from "../lib/storage";
-import { City, WorldEventKind, WorldSnapshot } from "../lib/types";
+import { City, Forecast, WorldEventKind, WorldSnapshot } from "../lib/types";
 import { useSlot } from "../lib/useSlot";
 import { ago, EventFilter, isInPeriod, KINDS, Period, sortEvents, stamp, subtitle } from "../lib/worldEvents";
 import { EventBadge } from "./EventBadge";
 import { EventDetail } from "./EventDetail";
+import { FilmBar, FilmKind } from "./FilmBar";
 import { HALF_FRACTION, isWide, PANEL_WIDTH, PEEK_HEIGHT, SheetState } from "./panel";
-import { RadarBar } from "./RadarBar";
 import { Sheet } from "./Sheet";
 import { StationDetail } from "./StationDetail";
+import { Stories } from "./Stories";
+import { storyImage } from "./storyImage";
 import { LayerId, Padding, Projection, STATION_ID, WorldMap } from "./WorldMap";
 
 const MINUTE = 60_000;
@@ -61,14 +66,18 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     enabled: !hidden
   });
 
-  const [radarOn, setRadarOn] = useState(false);
-  const { data: radar, isError: radarFailed } = useQuery({
-    queryKey: ["radar"],
-    queryFn: ({ signal }) => fetchRadar(signal),
+  const [filmKind, setFilmKind] = useState<FilmKind>();
+  const { data: film, isError: filmFailed } = useQuery({
+    queryKey: ["film", filmKind],
+    queryFn: ({ signal }) => (filmKind === "radar" ? fetchRadar(signal) : fetchSatellite(signal)),
     staleTime: 5 * MINUTE,
     refetchInterval: 5 * MINUTE,
-    enabled: radarOn && !hidden
+    enabled: filmKind !== undefined && !hidden
   });
+
+  const [tour, setTour] = useState<{ stories: Story[]; index: number }>();
+  const [sharing, setSharing] = useState<Story>();
+  const story = tour?.stories[tour.index];
 
   const [filter, setFilter] = useState<EventFilter>("all");
   const [period, setPeriod] = useState<Period>(7);
@@ -89,9 +98,11 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     () => (filter === "all" ? current : current.filter((event) => event.kind === filter)),
     [current, filter]
   );
-  const selected = selectedId ? events.find((event) => event.id === selectedId) : undefined;
+  const told = story && typeof story.place === "object" && "event" in story.place ? story.place.event : undefined;
+  const selected = told ?? (selectedId ? events.find((event) => event.id === selectedId) : undefined);
 
   const pick = useCallback((id: string) => {
+    setTour(undefined);
     setSelectedId(id);
     setSheet("half");
     bodyRef.current?.scrollTo(0, 0);
@@ -124,7 +135,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   useEffect(() => {
     if (sky) mapRef.current?.setSky(sky);
   }, [sky]);
-  useEffect(() => mapRef.current?.setRadar(radarOn ? radar : undefined), [radarOn, radar]);
+  useEffect(() => mapRef.current?.setFilm(filmKind && film), [filmKind, film]);
   useEffect(() => mapRef.current?.setProjection(projection), [projection]);
   useEffect(() => {
     LAYER_LABELS.forEach(([layer]) => mapRef.current?.setLayer(layer, layers[layer]));
@@ -144,15 +155,47 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     if (target) mapRef.current?.flyTo(target, padding("half"));
   }, [selectedId]);
 
-  const showFrame = useCallback((index: number) => mapRef.current?.showRadarFrame(index), []);
-  const toggleRadar = () => {
-    setRadarOn(!radarOn);
-    if (radarOn) return;
+  const showFrame = useCallback((index: number) => mapRef.current?.showFrame(index), []);
+  const toggleFilm = (kind: FilmKind) => {
+    setFilmKind(filmKind === kind ? undefined : kind);
+    if (filmKind === kind) return;
     setSelectedId(undefined);
     setSheet("peek");
+    // As nuvens ficam bonitas de longe; a chuva interessa em volta da cidade.
+    if (kind === "satellite") return mapRef.current?.home(padding("peek"));
     const { longitude, latitude } = readStored<City>("city") ?? defaultCity();
     mapRef.current?.flyToPlace(longitude, latitude, padding("peek"));
   };
+
+  const city = readStored<City>("city") ?? defaultCity();
+  const { data: passes } = useQuery({
+    queryKey: ["passes", roundCoordinate(city.latitude), roundCoordinate(city.longitude)],
+    queryFn: ({ signal }) => fetchPasses(city, signal),
+    staleTime: 3 * 60 * MINUTE,
+    enabled: !hidden
+  });
+  const startTour = () => {
+    const key = `${roundCoordinate(city.latitude)},${roundCoordinate(city.longitude)}`;
+    const forecast = readStored<Array<[string, Forecast]>>("forecasts")?.find(([other]) => other === key)?.[1];
+    setFilter("all");
+    setFilmKind(undefined);
+    setSelectedId(undefined);
+    setLayersOpen(false);
+    setTour({ stories: storiesOf({ events, city, now, sky, passes, forecast }), index: 0 });
+  };
+  const endTour = () => {
+    setTour(undefined);
+    showWorld();
+  };
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!story || !map) return;
+    const { place } = story;
+    if (place === "world") map.home(padding("half"));
+    else if (place === "station") map.flyToStation(padding("half"));
+    else if ("event" in place) map.flyTo(place.event, padding("half"), place.zoom);
+    else map.flyToPlace(place.longitude, place.latitude, padding("half"), place.zoom);
+  }, [story]);
 
   const showWorld = () => {
     setSelectedId(undefined);
@@ -164,7 +207,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const failing = data ? Object.values(data.sources).some((source) => !source.ok) : false;
 
   return (
-    <main className="world" hidden={hidden}>
+    <main className="world" hidden={hidden} data-stories={tour ? "" : undefined}>
       <div className="world-map" ref={containerRef} />
       {mapStatus !== "ready" && (
         <p className="world-status" role="status">
@@ -176,11 +219,22 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
       <div className="world-top">
         <div className="chips" role="group" aria-label="Tipo de evento">
-          <button type="button" className="radar-chip" aria-pressed={radarOn} onClick={toggleRadar}>
+          {events.length > 0 && (
+            <button type="button" className="today-chip" onClick={startTour}>
+              A Terra hoje
+            </button>
+          )}
+          <button type="button" className="film-chip" aria-pressed={filmKind === "radar"} onClick={() => toggleFilm("radar")}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 15a4.5 4.5 0 0 1 .5-9A5.5 5.5 0 0 1 18 8a3.5 3.5 0 0 1 0 7M8 18l-1 3M12.5 15l-1.5 6M17 18l-1 3" />
             </svg>
             Radar de chuva
+          </button>
+          <button type="button" className="film-chip" aria-pressed={filmKind === "satellite"} onClick={() => toggleFilm("satellite")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9.5 9.5l5 5M8 3l5 5-5 5-5-5zM16 11l5 5-5 5-5-5zM16.5 3a4.5 4.5 0 0 1 4.5 4.5" />
+            </svg>
+            Satélite
           </button>
           {FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
             <button
@@ -198,8 +252,16 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             </button>
           ))}
         </div>
-        {radarOn && (
-          <RadarBar radar={radar} failed={radarFailed} now={now} onFrame={showFrame} onPreload={async () => mapRef.current?.preloadRadar()} />
+        {filmKind && (
+          <FilmBar
+            key={filmKind}
+            kind={filmKind}
+            film={film}
+            failed={filmFailed}
+            now={now}
+            onFrame={showFrame}
+            onPreload={async () => mapRef.current?.preloadFilm()}
+          />
         )}
       </div>
 
@@ -325,6 +387,24 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
           </p>
         </div>
       </Sheet>
+      {tour && (
+        <Stories
+          stories={tour.stories}
+          index={tour.index}
+          onIndex={(index) => setTour({ ...tour, index })}
+          onShare={() => setSharing(story)}
+          onClose={endTour}
+        />
+      )}
+      {sharing && (
+        <ShareDialog
+          title="Compartilhar"
+          alt={`${sharing.title}. ${sharing.text}`}
+          waiting="Fotografando a Terra…"
+          make={async () => storyImage(await mapRef.current!.picture(padding("half")), sharing)}
+          onClose={() => setSharing(undefined)}
+        />
+      )}
     </main>
   );
 }

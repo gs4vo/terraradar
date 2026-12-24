@@ -1,22 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Forecast } from "../lib/types";
-import { LandscapeId } from "../scene/landscapes";
-import { postcard, PostcardText } from "../scene/postcard";
-import { Place } from "../scene/SkyScene";
 
 interface Props {
-  forecast: Forecast;
-  landscape: LandscapeId;
-  place: Place;
-  hour: number;
-  text: PostcardText;
+  title: string;
+  /** Descrição da imagem para quem não a vê. */
+  alt: string;
+  waiting: string;
+  /** Só a primeira versão conta: atualizações dos dados não refazem a imagem. */
+  make: () => Promise<Blob>;
   onClose: () => void;
 }
 
-export function ShareDialog({ forecast, landscape, place, hour, text, onClose }: Props) {
+export function ShareDialog({ title, alt, waiting, make, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  // A imagem é a do momento do toque: atualizações da previsão não a refazem.
-  const [request] = useState(() => ({ forecast, landscape, place, hour, text }));
+  const [create] = useState(() => make);
   const [image, setImage] = useState<{ file: File; url: string }>();
   const [failed, setFailed] = useState(false);
 
@@ -29,7 +25,7 @@ export function ShareDialog({ forecast, landscape, place, hour, text, onClose }:
   useEffect(() => {
     let url: string | undefined;
     let active = true;
-    postcard(request.forecast, request.landscape, request.place, request.hour, request.text)
+    create()
       .then((blob) => {
         if (!active) return;
         url = URL.createObjectURL(blob);
@@ -43,7 +39,7 @@ export function ShareDialog({ forecast, landscape, place, hour, text, onClose }:
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [request]);
+  }, [create]);
 
   const canShare = image && navigator.canShare?.({ files: [image.file] });
   const share = () => {
@@ -64,7 +60,7 @@ export function ShareDialog({ forecast, landscape, place, hour, text, onClose }:
     >
       <div className="city-dialog-content">
         <header>
-          <h2 id="share-title">Compartilhar o tempo</h2>
+          <h2 id="share-title">{title}</h2>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Fechar">
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
@@ -73,9 +69,9 @@ export function ShareDialog({ forecast, landscape, place, hour, text, onClose }:
         </header>
         <div className="share-preview">
           {image ? (
-            <img src={image.url} alt={`${text.city}, ${text.temperature}, ${text.condition}`} />
+            <img src={image.url} alt={alt} />
           ) : (
-            <p role="status">{failed ? "Não foi possível criar a imagem neste navegador." : "Fotografando o céu…"}</p>
+            <p role="status">{failed ? "Não foi possível criar a imagem neste navegador." : waiting}</p>
           )}
         </div>
         {image && (

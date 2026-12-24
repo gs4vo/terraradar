@@ -36,7 +36,7 @@ export default function PrivacyView() {
         A previsão vem do Open-Meteo e os nomes de lugares, do OpenStreetMap: eles recebem o ponto aproximado pelo nosso
         servidor, sem saber quem pediu. Na tela Mundo, seu navegador baixa o mapa direto do OpenFreeMap, que vê seu
         endereço de internet, como qualquer site que você visita. O mesmo vale para o RainViewer, se você ligar o radar de
-        chuva.
+        chuva, e para a NASA, se ligar o satélite.
       </p>
       <p>
         Como todo servidor, o nosso pode manter por um tempo registros técnicos de acesso, usados apenas para segurança e

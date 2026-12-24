@@ -351,7 +351,7 @@
 .event-detail .facts + p {
   margin-top: 16px;
 }
-.radar-chip svg {
+.film-chip svg {
   width: 20px;
   height: 20px;
   fill: none;
@@ -360,7 +360,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.radar-bar {
+.film-bar {
   display: grid;
   grid-template-columns: 44px 1fr;
   gap: 12px;
@@ -376,7 +376,7 @@
   line-height: 1.3;
   pointer-events: auto;
 }
-.radar-bar button {
+.film-bar button {
   display: grid;
   place-items: center;
   width: 44px;
@@ -384,26 +384,141 @@
   background: var(--yellow);
   color: #1b1d4a;
 }
-.radar-bar svg {
+.film-bar svg {
   width: 16px;
   fill: currentColor;
 }
-.radar-bar b {
+.film-bar b {
   margin-right: 8px;
 }
-.radar-bar span,
-.radar-bar small {
+.film-bar span,
+.film-bar small {
   font-size: 14px;
   color: var(--muted);
 }
-.radar-bar small {
+.film-bar small {
   display: block;
 }
-.radar-bar a {
+.film-bar a {
   color: inherit;
 }
-.radar-bar b,
-.radar-bar span,
-.radar-bar a {
+.film-bar b,
+.film-bar span,
+.film-bar a {
   white-space: nowrap;
+}
+.today-chip {
+  background: linear-gradient(100deg, #6a3fd0, #d8483f) !important;
+  color: #fff !important;
+}
+.world[data-stories] :is(.sheet, .chips, .film-bar, .map-tools, .map-credit) {
+  visibility: hidden;
+}
+.stories {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 52%;
+  padding: 14px 20px calc(96px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 -4px 24px #0004;
+  outline: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stories-progress {
+  display: flex;
+  gap: 5px;
+}
+.stories-progress i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.stories-progress [data-done],
+.stories-progress b {
+  background: #8b63ea;
+}
+.stories-progress b {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  animation: story-progress 9s linear both;
+}
+[data-paused] .stories-progress b {
+  animation-play-state: paused;
+}
+@keyframes story-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+.stories header,
+.stories footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.stories header button,
+.stories footer button:not(.pill) {
+  font-weight: 600;
+  color: var(--muted);
+}
+.stories footer button:disabled {
+  visibility: hidden;
+}
+.stories footer span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.story {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  gap: 18px;
+  align-content: center;
+  padding-block: 6px 12px;
+  animation: story-in 0.35s ease-out;
+}
+@keyframes story-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+.story .badge {
+  width: 60px;
+  height: 60px;
+  font-size: 21px;
+}
+.story .badge svg {
+  width: 34px;
+  height: 34px;
+}
+.story h2 {
+  margin: 2px 0 8px;
+  font-size: 27px;
+  line-height: 1.12;
+}
+.story p {
+  line-height: 1.45;
+}
+.story .story-kicker {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+@media (min-width: 820px) {
+  .stories {
+    inset: 0 auto 0 0;
+    width: 380px;
+    border-radius: 0;
+    padding-bottom: 24px;
+  }
 }

@@ -16,6 +16,12 @@ export class WorldController {
     return this.world.getSnapshot();
   }
 
+  @Get("satellite")
+  @Header("Cache-Control", "public, max-age=120")
+  getSatellite() {
+    return this.sky.getSatellite();
+  }
+
   @Get("passes")
   @Header("Cache-Control", "public, max-age=600")
   getPasses(@Query() { lat, lon }: CoordinatesQueryDto) {

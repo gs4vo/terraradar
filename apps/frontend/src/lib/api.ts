@@ -54,3 +54,5 @@ export const saveSubscription = ({ city, ...body }: PushSubscriptionBody) =>
   });
 
 export const removeSubscription = (endpoint: string) => post("/notifications/off", "POST", { endpoint });
+
+export const fetchSatelliteFrames = (signal?: AbortSignal) => get<Array<{ time: number; tiles: string }>>("/world/satellite", {}, signal);

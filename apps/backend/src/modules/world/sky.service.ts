@@ -1,14 +1,16 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { HttpClientService } from "../../common/http/http-client.service";
 import { visiblePasses } from "./passes";
+import { satelliteTimesUrl, toFrames } from "./satellite";
 import { parseOrbit, stationTrack, StateVector } from "./station";
-import { Aurora, SkySnapshot, StationPass } from "./world.types";
+import { Aurora, SatelliteFrame, SkySnapshot, StationPass } from "./world.types";
 
 const AURORA_URL = "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json";
 const SCALES_URL = "https://services.swpc.noaa.gov/products/noaa-scales.json";
 const ORBIT_URL = "https://nasa-public-data.s3.amazonaws.com/iss-coords/current/ISS_OEM/ISS.OEM_J2K_EPH.txt";
 
 const MINUTE = 60_000;
+const SATELLITE_MAX_AGE_MS = 6 * 60 * MINUTE;
 const AURORA_MAX_AGE_MS = 3 * 60 * MINUTE;
 
 /** Guarda a última resposta boa e só busca de novo depois de um tempo, quando alguém pede. */
@@ -50,6 +52,7 @@ export class SkyService {
   private readonly logger = new Logger(SkyService.name);
   private readonly aurora: Fresh<Aurora>;
   private readonly orbit: Fresh<StateVector[]>;
+  private readonly satellite: Fresh<SatelliteFrame[]>;
 
   constructor(http: HttpClientService) {
     const warn = (error: unknown) => this.logger.warn(error instanceof Error ? error.message : String(error));
@@ -70,6 +73,16 @@ export class SkyService {
       6 * 60 * MINUTE,
       warn
     );
+    this.satellite = new Fresh(
+      async () => toFrames(await http.getText(satelliteTimesUrl(Date.now()), { timeoutMs: 15_000 })),
+      10 * MINUTE,
+      warn
+    );
+  }
+
+  async getSatellite(now = Date.now()): Promise<SatelliteFrame[]> {
+    const frames = (await this.satellite.get()) ?? [];
+    return now - (frames.at(-1)?.time ?? 0) < SATELLITE_MAX_AGE_MS ? frames : [];
   }
 
   async getPasses(latitude: number, longitude: number): Promise<StationPass[]> {

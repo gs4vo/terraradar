@@ -3,6 +3,7 @@ import test from "node:test";
 import { CacheService } from "../../common/cache/cache.service";
 import { EonetProvider, toLandEvent, toStorm } from "./eonet.provider";
 import { GdacsProvider, toDisaster } from "./gdacs.provider";
+import { toFrames } from "./satellite";
 import { toAurora } from "./sky.service";
 import { stationTrack, toGround } from "./station";
 import { toTsunamis, TsunamiProvider } from "./tsunami.provider";
@@ -160,4 +161,13 @@ test("posição da Estação Espacial confere com um rastreador independente", (
   assert.ok(Math.abs(latitude - 0.494) < 0.2 && Math.abs(longitude - 146.342) < 0.2, `${latitude}, ${longitude}`);
   assert.equal(altitudeKm, 413);
   assert.equal(stationTrack([state], state.time + 3_600_000).length, 0);
+});
+
+test("fotos de satélite: uma por hora, pulando as que faltam", () => {
+  const range = (from: string, to: string) => `2026-12-24T${from}:00Z/2026-12-24T${to}:00Z/PT10M`;
+  const frames = toFrames(`<Domain>${range("02:50", "05:40")},${range("06:40", "09:50")}</Domain>`);
+  const clock = frames.map(({ time }) => new Date(time).toISOString().slice(11, 16));
+  assert.deepEqual(clock, ["04:50", "05:40", "06:50", "07:50", "08:50", "09:50"]);
+  assert.match(frames.at(-1)!.tiles, /default\/2026-12-24T09:50:00Z\/GoogleMapsCompatible_Level7\/\{z\}\/\{y\}\/\{x\}\.png$/);
+  assert.throws(() => toFrames("<Domain></Domain>"));
 });

@@ -1,5 +1,5 @@
-import { PostcardText } from "../scene/postcard";
-import { ShareDialog } from "./ShareDialog";
+import { postcard, PostcardText } from "../scene/postcard";
+import { ShareDialog } from "../ShareDialog";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { dayLabel, HOURS_SHOWN, hourOf, rainSentence } from "../lib/forecast";
 import { City, Forecast } from "../lib/types";
@@ -177,11 +177,10 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
       </div>
       {sharing && forecast && (
         <ShareDialog
-          forecast={forecast}
-          landscape={pickLandscape(city, forecast)}
-          place={placeOf(city)}
-          hour={sharing.hour}
-          text={sharing.text}
+          title="Compartilhar o tempo"
+          alt={`${sharing.text.city}, ${sharing.text.temperature}, ${sharing.text.condition}`}
+          waiting="Fotografando o céu…"
+          make={() => postcard(forecast, pickLandscape(city, forecast), placeOf(city), sharing.hour, sharing.text)}
           onClose={() => setSharing(undefined)}
         />
       )}

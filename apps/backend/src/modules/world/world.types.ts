@@ -56,6 +56,12 @@ export interface StationPass {
   to: string;
 }
 
+/** Uma foto das nuvens, em blocos {z}/{y}/{x} de mapa. */
+export interface SatelliteFrame {
+  time: number;
+  tiles: string;
+}
+
 export interface SkySnapshot {
   aurora: Aurora | null;
   station: StationPoint[];

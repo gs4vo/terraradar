@@ -63,6 +63,7 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Tsunamis, aurora e tempestade solar | [NOAA](https://www.noaa.gov/) |
 | Rota da Estação Espacial | [NASA](https://www.nasa.gov/) |
 | Qualidade do ar | Copernicus (CAMS), pelo Open-Meteo |
+| Fotos de satélite | [NASA GIBS](https://www.earthdata.nasa.gov/gibs): GOES-19 e NOAA-21 |
 | Radar de chuva | [RainViewer](https://www.rainviewer.com/): gratuito para sites pequenos e sem fins comerciais, com crédito |
 | Nome da cidade pela localização | Nominatim / OpenStreetMap |
 | Terremotos | USGS |
