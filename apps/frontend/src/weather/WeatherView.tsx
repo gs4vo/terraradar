@@ -5,7 +5,9 @@ import { prefersReducedMotion } from "../lib/math";
 import { navigate, pathOf } from "../lib/router";
 import { useCities } from "../lib/useCities";
 import { useSlot } from "../lib/useSlot";
+import { fetchAlerts } from "../lib/api";
 import { Activities } from "./Activities";
+import { Alerts } from "./Alerts";
 import { CityDialog } from "./CityDialog";
 import { Days } from "./Days";
 import { forecastQuery } from "./forecastQuery";
@@ -28,6 +30,15 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
   const { data, isError, isFetching, refetch } = useQuery(forecastQuery(city));
   const forecast = useMemo(() => (data ? alignForecast(data, Math.max(slot, Date.parse(data.fetchedAt))) : null), [data, slot]);
 
+  const alerts = useQuery({
+    queryKey: ["alerts", city.latitude, city.longitude],
+    queryFn: ({ signal }) => fetchAlerts(city, signal),
+    // O INMET só cobre o Brasil.
+    enabled: city.countryCode === undefined || city.countryCode === "BR",
+    staleTime: 5 * 60_000,
+    refetchInterval: 10 * 60_000
+  });
+
   const showHour = (hour: number) => {
     landscapeRef.current?.goTo(hour);
     scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
@@ -35,6 +46,9 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
 
   return (
     <main className="weather" ref={rootRef} hidden={hidden}>
+      {forecast && alerts.data && (
+        <Alerts key={city.id} alerts={alerts.data.alerts} utcOffsetSeconds={forecast.utcOffsetSeconds} now={slot} />
+      )}
       <Landscape
         ref={landscapeRef}
         city={city}
@@ -90,7 +104,7 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
           <footer className="credits">
             {forecast && data && <p>Atualizado às {clock(data.fetchedAt)}. Horas no fuso de {city.name}.</p>}
             <p>
-              Previsão: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Cidades: GeoNames e OpenStreetMap.{" "}
+              Previsão: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Avisos: INMET. Cidades: IBGE, GeoNames e OpenStreetMap.{" "}
               <a
                 href={pathOf("privacidade")}
                 onClick={(event) => {

@@ -59,6 +59,24 @@ export interface Forecast {
   days: DayForecast[];
 }
 
+/** 1 perigo potencial (amarelo), 2 perigo (laranja), 3 grande perigo (vermelho). */
+export type AlertLevel = 1 | 2 | 3;
+
+export interface WeatherAlert {
+  id: string;
+  title: string;
+  level: AlertLevel;
+  starts: string;
+  ends: string;
+  risks: string[];
+  advice: string[];
+}
+
+export interface AlertsResponse {
+  updatedAt: string | null;
+  alerts: WeatherAlert[];
+}
+
 export type WorldEventKind = "quake" | "storm" | "volcano" | "fire";
 
 export interface WorldEvent {

@@ -57,6 +57,8 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Dado | Fonte |
 | --- | --- |
 | Previsão e busca de cidades | [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) e GeoNames |
+| Lista de cidades do Brasil | IBGE |
+| Avisos de tempo severo no Brasil | [INMET](https://avisos.inmet.gov.br/) |
 | Nome da cidade pela localização | Nominatim / OpenStreetMap |
 | Terremotos | USGS |
 | Ciclones, vulcões e incêndios | NASA EONET |

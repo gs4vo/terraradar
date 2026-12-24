@@ -3,7 +3,9 @@ import { clamp, prefersReducedMotion } from "../lib/math";
 import { Forecast } from "../lib/types";
 import { drawAmbient } from "./ambient";
 import { stroke } from "./draw";
+import { drawFestive } from "./festive";
 import { drawLandscape, LandscapeId, random } from "./landscapes";
+import { occasionAt } from "./occasions";
 import { skyAt, SkyState } from "./sky";
 import { landscapeBox, Street } from "./street";
 
@@ -36,6 +38,7 @@ interface Geometry {
 export class SkyScene {
   private forecast?: Forecast;
   private landscape: LandscapeId = "interior";
+  private inBrazil = false;
   private geometry?: Geometry;
   private state?: SkyState;
   private streetLife?: Street;
@@ -73,9 +76,10 @@ export class SkyScene {
     cancelAnimationFrame(this.frame);
   }
 
-  setForecast(forecast: Forecast, landscape: LandscapeId, reset: boolean): void {
+  setForecast(forecast: Forecast, landscape: LandscapeId, inBrazil: boolean, reset: boolean): void {
     this.forecast = forecast;
     this.landscape = landscape;
+    this.inBrazil = inBrazil;
     if (reset) {
       cancelAnimationFrame(this.animation);
       this.playing = false;
@@ -279,14 +283,19 @@ export class SkyScene {
     g.setTransform(density, 0, 0, density, 0, 0);
     g.clearRect(0, 0, width, height);
     g.lineCap = g.lineJoin = "round";
+    const sky = this.state!;
+    const roadY = (x: number) => this.ridgeY(clamp(((x - padding) / (width - 2 * padding)) * LAST, 0, LAST));
+    const occasion = occasionAt(this.forecast!.hours[Math.round(this.time)]!.time, this.inBrazil);
+    drawFestive(g, occasion, { width, height, roadY, night: sky.night, seconds, wet: sky.rain || sky.snow });
     this.streetLife!.draw(g, {
       width,
       height,
-      roadY: (x) => this.ridgeY(clamp(((x - padding) / (width - 2 * padding)) * LAST, 0, LAST)),
+      roadY,
       landscape: this.landscape,
-      sky: this.state!,
+      sky,
       seconds,
-      delta
+      delta,
+      planes: !occasion.santa && !sky.storm
     });
   }
 

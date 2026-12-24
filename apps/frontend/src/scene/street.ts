@@ -36,6 +36,7 @@ export interface StreetFrame {
   sky: SkyState;
   seconds: number;
   delta: number;
+  planes: boolean;
 }
 
 const CAR_COLORS = ["#e8503a", "#f4f4f0", "#3f8fd6", "#ffc63d", "#9aa7b5", "#2fa58a", "#f08a4b"];
@@ -110,7 +111,7 @@ export class Street {
     const crowd = sample(WALKERS, sky.hour) * (sky.rain ? 0.55 : 1);
     const span = width + 90;
 
-    if (!sky.storm) this.plane(g, frame);
+    if (frame.planes) this.plane(g, frame);
     const flies = landscape === "sao-paulo" || landscape === "metropole";
     if (flies && !sky.rain && sky.hour > 6 && sky.hour < 22) this.helicopter(g, frame);
     if (landscape === "sao-paulo") this.bridge(g, frame, traffic);

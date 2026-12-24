@@ -7,7 +7,7 @@ Como o Terra Radar funciona por dentro e onde mexer. Para rodar e publicar, veja
 ```text
 celular ── Nginx ── Caddy ─┬─ site (React)
                            └─ /api ── backend (NestJS) ── Redis
-                                         ├─ Open-Meteo, Nominatim
+                                         ├─ Open-Meteo, Nominatim, INMET
                                          └─ USGS, NASA EONET
 ```
 
@@ -20,6 +20,7 @@ Não há banco de dados nem contas. O Redis só guarda respostas por um tempo; s
 | `GET /api/forecast?lat&lon` | Agora e 8 dias, com todas as horas, no horário do lugar |
 | `GET /api/cities/search?q` | Até 8 cidades, com o Brasil e as maiores primeiro |
 | `GET /api/cities/reverse?lat&lon` | A cidade de um ponto |
+| `GET /api/alerts?lat&lon` | Avisos do INMET que valem para um ponto do Brasil |
 | `GET /api/world` | Todos os eventos do mundo e a situação de cada fonte |
 | `GET /api/health` | Se o servidor está de pé |
 
@@ -45,12 +46,15 @@ A cena:
 - `sky.ts` calcula cores, sol, lua, nuvens e chuva para uma hora qualquer.
 - `landscapes.ts` tem os desenhos das cidades.
 - `street.ts` anima carros, ônibus, pessoas e aviões. `ambient.ts` anima o fundo.
+- `occasions.ts` decide as datas especiais (Natal, virada do ano, festas juninas) e `festive.ts` desenha.
 - `SkyScene.ts` junta tudo e cuida do arrastar. Ela para sozinha quando sai da tela e respeita quem pede menos animação no aparelho.
 
 ### Mudanças comuns
 
 - **Desenhar outra cidade**: em `landscapes.ts`, acrescente o nome em `LandscapeId`, as coordenadas em `LANDMARKS` e o desenho em `DRAWINGS` (400 de largura, chão em `y = 0`). As demais cidades recebem uma paisagem pelo litoral, altitude e população.
 - **Nova "boa hora para"**: acrescente em `ACTIVITIES` (`lib/activities.ts`) uma nota de 0 a 1 por hora, e o ícone em `weather/Activities.tsx`.
+- **Nova data especial**: a regra vai em `occasionAt` (`scene/occasions.ts`) e o desenho em `drawFestive` (`scene/festive.ts`).
+- **Imagem que aparece ao compartilhar o link**: `apps/frontend/public/preview.jpg` (1200 x 630).
 - **Cores do mapa**: `world/mapStyle.ts`.
 
 ## Funcionamento sem internet

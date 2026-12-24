@@ -1,4 +1,4 @@
-import { City, Forecast, WorldSnapshot } from "./types";
+import { AlertsResponse, City, Forecast, WorldSnapshot } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
 
@@ -16,6 +16,9 @@ export const roundCoordinate = (value: number) => Number(value.toFixed(2));
 
 export const fetchForecast = (city: Pick<City, "latitude" | "longitude">, signal?: AbortSignal) =>
   get<Forecast>("/forecast", { lat: roundCoordinate(city.latitude), lon: roundCoordinate(city.longitude) }, signal);
+
+export const fetchAlerts = (city: Pick<City, "latitude" | "longitude">, signal?: AbortSignal) =>
+  get<AlertsResponse>("/alerts", { lat: roundCoordinate(city.latitude), lon: roundCoordinate(city.longitude) }, signal);
 
 export const searchCities = (query: string, signal?: AbortSignal) => get<City[]>("/cities/search", { q: query }, signal);
 

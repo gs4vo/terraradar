@@ -5,6 +5,7 @@ import "@fontsource-variable/figtree";
 import { App } from "./App";
 import "./styles/base.css";
 import "./styles/weather.css";
+import "./styles/alerts.css";
 import "./styles/world.css";
 
 const RELOADED_AT = "terraradar:reloaded-at";

@@ -99,5 +99,5 @@ export function toCities(results: GeocodingResult[]): City[] {
 
   const weight = (city: City) =>
     Math.log10((city.population ?? 0) + 10) + (city.countryCode === "BR" ? 2 : 0);
-  return cities.sort((a, b) => weight(b) - weight(a)).slice(0, 8);
+  return cities.sort((a, b) => weight(b) - weight(a));
 }

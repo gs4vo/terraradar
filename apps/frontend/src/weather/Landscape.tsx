@@ -74,7 +74,7 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
   useEffect(() => {
     forecastRef.current = forecast;
     if (!forecast) return;
-    sceneRef.current?.setForecast(forecast, pickLandscape(city, forecast), shownCity.current !== city.id);
+    sceneRef.current?.setForecast(forecast, pickLandscape(city, forecast), city.countryCode === "BR", shownCity.current !== city.id);
     shownCity.current = city.id;
   }, [city, forecast]);
 

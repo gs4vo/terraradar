@@ -33,8 +33,8 @@
 
 	handle {
 		root * /srv
-		@media path *.png *.svg /plates.json
-		@page not path *.png *.svg /plates.json
+		@media path *.png *.jpg *.svg /plates.json
+		@page not path *.png *.jpg *.svg /plates.json
 		header @page Cache-Control no-cache
 		header @media Cache-Control "public, max-age=86400"
 		try_files {path} /index.html
