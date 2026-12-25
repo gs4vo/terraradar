@@ -68,6 +68,7 @@ A cena:
 - **Desenhar outra cidade**: em `landscapes.ts`, acrescente o nome em `LandscapeId`, as coordenadas em `LANDMARKS` e o desenho em `DRAWINGS` (400 de largura, chão em `y = 0`). As demais cidades recebem uma paisagem pelo litoral, altitude e população.
 - **Nova "boa hora para"**: acrescente em `ACTIVITIES` (`lib/activities.ts`) uma nota de 0 a 1 por hora, e o ícone em `weather/Activities.tsx`.
 - **Nova data especial**: a regra vai em `occasionAt` (`scene/occasions.ts`) e o desenho em `drawFestive` (`scene/festive.ts`).
+- **Ícones**: em `apps/frontend/public`. `icon-*.png` é a arte do app, `icon.svg` é a versão simples da aba do navegador e `badge.png` é o ícone branco das notificações. Ao trocar algum, aumente o `?v=` em `index.html`, `manifest.webmanifest` e `sw.js`.
 - **Imagem que aparece ao compartilhar o link**: `apps/frontend/public/preview.jpg` (1200 x 630).
 - **Novo tipo de evento no mapa**: acrescente a fonte em `modules/world` (backend) e o nome, a cor e o ícone em `KINDS` (`lib/worldEvents.ts`). O filtro aparece sozinho no painel quando houver algum.
 - **Quando notificar**: horários e gravidade mínima estão no começo de `modules/notifications/notifications.service.ts`; os textos, em `messages.ts`.

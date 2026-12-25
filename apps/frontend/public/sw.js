@@ -74,8 +74,8 @@ self.addEventListener("push", (event) => {
       body: message.body,
       tag: message.tag,
       renotify: Boolean(message.tag),
-      icon: "/icon-192.png",
-      badge: "/badge.png",
+      icon: "/icon-192.png?v=2",
+      badge: "/badge.png?v=2",
       lang: "pt-BR",
       data: { url: message.url ?? "/" }
     })
