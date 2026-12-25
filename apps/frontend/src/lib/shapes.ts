@@ -1,3 +1,4 @@
+import { WorldEvent } from "./types";
 import { bearing, degreesBetween, EARTH_KM, Place, Point, travel } from "./sphere";
 
 /** O contorno de um desastre real de agora. */
@@ -96,4 +97,17 @@ export function coverSentence(outline: Point[], home: { name: string } & Place):
   const hidden = names.length - shown.length;
   const last = hidden > 0 ? `mais ${hidden} ${hidden === 1 ? "cidade grande" : "cidades grandes"}` : shown.pop()!;
   return `Aqui, cobriria ${shown.length > 0 ? `${shown.join(", ")} e ` : ""}${last}.`;
+}
+
+const SAME_DEGREES = { storm: 7, fire: 1, flood: 3 };
+
+/** O contorno de um evento do mapa. As fontes são diferentes: vale o mesmo tipo de desastre no mesmo lugar. */
+export function shapeOf(event: WorldEvent, shapes: DisasterShape[]): DisasterShape | undefined {
+  const same = shapes.find(({ id }) => id === event.id);
+  if (same) return same;
+  const [nearest] = shapes
+    .filter(({ kind }) => kind === event.kind)
+    .map((shape) => ({ shape, far: degreesBetween(centerOf(shape.outline), event) }))
+    .sort((a, b) => a.far - b.far);
+  return nearest && nearest.far < SAME_DEGREES[nearest.shape.kind] ? nearest.shape : undefined;
 }

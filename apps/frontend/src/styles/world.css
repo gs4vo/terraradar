@@ -351,7 +351,7 @@
 .event-detail .facts + p {
   margin-top: 16px;
 }
-.film-chip svg {
+.line-icon {
   width: 20px;
   height: 20px;
   fill: none;
@@ -678,4 +678,158 @@
 .what-if-cover ~ .pill {
   display: grid;
   margin-top: 14px;
+}
+.chips .back-chip {
+  padding: 0;
+  width: 44px;
+  justify-content: center;
+}
+.chips .back-chip svg {
+  width: 22px;
+  height: 22px;
+}
+.sheet-header h1 small {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.close-place {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.close-place svg {
+  width: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.kinds {
+  display: flex;
+  gap: 8px;
+  margin: 0 -20px 4px;
+  padding: 2px 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.kinds button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background: var(--line);
+  font-size: 15px;
+  font-weight: 600;
+}
+.kinds [aria-pressed="true"] {
+  background: var(--yellow);
+  color: #1b1d4a;
+}
+.kinds i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.what-if-offer {
+  margin: 0 0 18px;
+}
+.events + .what-if-offer {
+  margin: 18px 0 0;
+}
+.place-now {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 50px;
+}
+.place-now strong {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.place-now p {
+  line-height: 1.3;
+}
+.place-now b,
+.place-now span {
+  display: block;
+}
+.place-now span {
+  font-size: 15px;
+  color: var(--muted);
+}
+.place-live {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.place-live button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border-radius: 23px;
+  background: var(--yellow);
+  color: #1b1d4a;
+  font-weight: 600;
+}
+.wind-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.legend-bar {
+  display: block;
+  padding: 10px 18px;
+}
+.film-bar .legend-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 2px;
+}
+.legend-scale i {
+  width: 96px;
+  height: 8px;
+  border-radius: 4px;
+}
+.history-bar {
+  grid-template-columns: 44px minmax(0, 1fr);
+  width: 300px;
+}
+.history-bar input {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--yellow);
+}
+/* Com o painel recolhido, o que sobra da lista ficaria atrás do botão Clima e Mundo. */
+@media (max-width: 819px) {
+  .sheet-body {
+    transition: opacity 0.2s;
+  }
+  /* Embaixo do botão Clima/Mundo: aparece ao puxar a ficha. */
+  .sheet[data-state="brief"] .place-panel .note {
+    visibility: hidden;
+  }
+  .sheet[data-state="peek"] .sheet-body {
+    opacity: 0;
+  }
 }

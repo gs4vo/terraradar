@@ -26,6 +26,8 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `GET /api/world` | Todos os eventos do mundo e a situação de cada fonte |
 | `GET /api/world/shapes` | Contornos dos desastres de agora, para o "E se fosse aqui?" |
 | `GET /api/world/sky` | Aurora, tempestade solar e a rota da Estação Espacial nas próximas 4 horas |
+| `GET /api/world/wind` | Previsão do vento no mundo inteiro para a hora atual |
+| `GET /api/world/history` | Terremotos fortes, ciclones e vulcões dos últimos 30 dias |
 | `GET /api/world/satellite` | Horários das fotos de satélite das últimas 5 horas |
 | `GET /api/cameras/top?group` | Câmeras mais vistas da Windy em um filtro: `all`, `sun` (sol perto do horizonte), `BR`, `beach`, `city` ou `nature` |
 | `GET /api/cameras/near?lat&lon` | Câmeras da Windy até 100 km de um ponto |
@@ -67,10 +69,13 @@ A cena:
 - **Nova "boa hora para"**: acrescente em `ACTIVITIES` (`lib/activities.ts`) uma nota de 0 a 1 por hora, e o ícone em `weather/Activities.tsx`.
 - **Nova data especial**: a regra vai em `occasionAt` (`scene/occasions.ts`) e o desenho em `drawFestive` (`scene/festive.ts`).
 - **Imagem que aparece ao compartilhar o link**: `apps/frontend/public/preview.jpg` (1200 x 630).
-- **Novo tipo de evento no mapa**: acrescente a fonte em `modules/world` (backend) e o nome, a cor e o ícone em `KINDS` (`lib/worldEvents.ts`). O botão aparece sozinho quando houver algum.
+- **Novo tipo de evento no mapa**: acrescente a fonte em `modules/world` (backend) e o nome, a cor e o ícone em `KINDS` (`lib/worldEvents.ts`). O filtro aparece sozinho no painel quando houver algum.
 - **Quando notificar**: horários e gravidade mínima estão no começo de `modules/notifications/notifications.service.ts`; os textos, em `messages.ts`.
 - **Cartões de "A Terra hoje"**: textos e ordem em `lib/today.ts`; a tela, em `world/Stories.tsx`.
 - **Imagem de compartilhar o tempo**: `scene/postcard.ts`.
+- **Tocar em qualquer lugar**: a ficha do lugar fica em `world/PlacePanel.tsx`; o que há por perto, em `lib/nearby.ts`.
+- **Vento**: busca em `modules/world/wind.ts` (backend); cores em `lib/wind.ts`; desenho em `world/WindLayer.ts`, que diminui os riscos em aparelhos lentos.
+- **Filme de 30 dias**: o que aparece em cada momento está em `lib/history.ts`; a barra, em `world/HistoryBar.tsx`.
 - **Cores do mapa**: `world/mapStyle.ts`.
 
 ## Funcionamento sem internet

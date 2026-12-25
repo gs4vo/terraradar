@@ -65,6 +65,9 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Qualidade do ar | Copernicus (CAMS), pelo Open-Meteo |
 | Fotos de satélite | [NASA GIBS](https://www.earthdata.nasa.gov/gibs): GOES-19 e NOAA-21 |
 | Câmeras ao vivo | Canais do YouTube que deixam mostrar o vídeo em outros sites, listados em `apps/frontend/src/lib/cameras.json` (`npm run cameras` confere quais estão no ar) |
+| Vento no globo (previsão) | NOAA GFS, pelo [PacIOOS](https://www.pacioos.hawaii.edu/) |
+| Temperatura do mar | [NASA GIBS](https://www.earthdata.nasa.gov/gibs): GHRSST MUR |
+| Filme dos últimos 30 dias | USGS e NASA EONET |
 | Raios | [NOAA](https://registry.opendata.aws/noaa-goes/): satélite GOES-19 |
 | TV do mundo | Sinal aberto das próprias emissoras (o endereço sai do domínio delas ou é o que o site oficial toca), em `apps/frontend/src/lib/tv.json`; `npm run tv` confere quais estão no ar |
 | Rádios do mundo | [Radio Browser](https://www.radio-browser.info/) (domínio público) |

@@ -50,14 +50,15 @@ interface DetailProps {
   shape: DisasterShape;
   at: Place;
   city: City;
+  backLabel?: string;
   onBack: () => void;
   onShare: () => void;
 }
 
-export function ShapeDetail({ shape, at, city, onBack, onShare }: DetailProps) {
+export function ShapeDetail({ shape, at, city, backLabel = "Escolher outro", onBack, onShare }: DetailProps) {
   return (
     <div className="event-detail">
-      <BackButton onBack={onBack} label="Escolher outro" />
+      <BackButton onBack={onBack} label={backLabel} />
       <div className="event-title">
         <ShapeBadge kind={shape.kind} />
         <div>

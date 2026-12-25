@@ -2,7 +2,8 @@ import { alertPeriod, hasStarted, LEVEL_NAMES } from "./alerts";
 import { AlertLevel, WorldEvent, WorldEventKind } from "./types";
 
 export type EventFilter = WorldEventKind | "all";
-export type Period = 1 | 7;
+/** Em dias. Com 30, o mapa vira um filme do mês. */
+export type Period = 1 | 7 | 30;
 
 const DAY = 86_400_000;
 const BRASILIA_SECONDS = -3 * 3600;
@@ -192,7 +193,8 @@ export function facts(event: WorldEvent, all: WorldEvent[], now: number): Array<
         Math.hypot(Math.min(dx, 360 - dx) * cos, other.latitude - event.latitude) < 3
       );
     }).length;
-    list.push(["Outros a até 330 km", `${near} em 7 dias`]);
+    // A lista de hoje não diz nada sobre a vizinhança de um terremoto de semanas atrás.
+    if (now - Date.parse(event.time) < 7 * DAY) list.push(["Outros a até 330 km", `${near} em 7 dias`]);
   } else if (event.kind === "storm") {
     if (event.windKmh) list.push([event.ended ? "Últimos ventos" : "Ventos agora", `${event.windKmh} km/h`]);
     if (event.peakWindKmh) list.push(["Pico de ventos", `${event.peakWindKmh} km/h`]);

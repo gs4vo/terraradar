@@ -29,3 +29,17 @@ export async function fetchSatellite(signal?: AbortSignal): Promise<Film> {
     }
   };
 }
+
+/** Temperatura da superfície do mar, medida por vários satélites juntos. A terra firme fica transparente. */
+export const SEA_FILM: Film = {
+  frames: [
+    {
+      time: 0,
+      tiles: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GHRSST_L4_MUR_Sea_Surface_Temperature/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png"
+    }
+  ],
+  tileSize: 512,
+  maxZoom: 7,
+  opacity: 0.9,
+  below: BELOW
+};

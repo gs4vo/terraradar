@@ -9,16 +9,17 @@ interface Props {
   event: WorldEvent;
   all: WorldEvent[];
   now: number;
+  backLabel?: string;
   onBack: () => void;
   children?: ReactNode;
   /** Depois dos dados e das orientações de segurança. */
   after?: ReactNode;
 }
 
-export function EventDetail({ event, all, now, onBack, children, after }: Props) {
+export function EventDetail({ event, all, now, backLabel, onBack, children, after }: Props) {
   return (
     <div className="event-detail">
-      <BackButton onBack={onBack} />
+      <BackButton onBack={onBack} label={backLabel} />
       <div className="event-title">
         <EventBadge event={event} />
         <div>

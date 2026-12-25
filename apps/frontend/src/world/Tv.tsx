@@ -133,14 +133,27 @@ export function TvList({ channels, failed, search, onSearch, onPick }: ListProps
   );
 }
 
-export function TvDetail({ channel, onBack }: { channel: TvChannel; onBack: () => void }) {
+interface DetailProps {
+  channel: TvChannel;
+  backLabel?: string;
+  onBack: () => void;
+  /** Outro canal do mesmo país, quando há. */
+  onNext?: () => void;
+}
+
+export function TvDetail({ channel, backLabel = "Todos os canais", onBack, onNext }: DetailProps) {
   return (
     <div className="event-detail camera-detail">
-      <BackButton onBack={onBack} label="Todos os canais" />
+      <BackButton onBack={onBack} label={backLabel} />
       <TvPlayer key={channel.id} channel={channel} />
       <h2>{channel.name}</h2>
       <p>{placeOf(channel)}</p>
       {channel.language && <p>Em {channel.language}.</p>}
+      {onNext && (
+        <button type="button" className="pill quiet tv-more" onClick={onNext}>
+          Outro canal deste país
+        </button>
+      )}
       <a href={channel.url} target="_blank" rel="noopener noreferrer">
         Site oficial
       </a>

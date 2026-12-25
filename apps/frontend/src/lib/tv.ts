@@ -1,4 +1,6 @@
 import { Camera } from "./cameras";
+import { kmBetween } from "./nearby";
+import { Place } from "./sphere";
 
 export type TvKind = "news" | "music" | "kids" | "sports" | "culture" | "religious" | "legislative";
 
@@ -79,3 +81,7 @@ export function surpriseChannel(channels: TvChannel[], current?: string, random 
   const options = others.filter((channel) => channel.country === country);
   return options[Math.floor(random() * options.length)];
 }
+
+/** Os canais do país do lugar, do mais perto para o mais longe. */
+export const channelsFrom = (channels: TvChannel[] | undefined, country: string | undefined, place: Place) =>
+  (channels ?? []).filter((channel) => channel.country === country).sort((a, b) => kmBetween(place, a) - kmBetween(place, b));

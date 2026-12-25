@@ -12,10 +12,13 @@ import { bearing, degreesBetween, Place, travel } from "../lib/sphere";
 import { nextLap, stationAt } from "../lib/station";
 import { Aurora, SkySnapshot, StationPoint, WorldEvent } from "../lib/types";
 import { slowDegrees, wavefronts } from "../lib/waves";
+import { WindField } from "../lib/wind";
+import { QUAKE_LINGER } from "../lib/history";
 import { eventColor, importance, isActive, KINDS, magnitudeText } from "../lib/worldEvents";
 import { auroraImage, MAX_LATITUDE } from "./aurora";
 import { ALERT_OPACITY, EMPTY, mapStyle } from "./mapStyle";
 import { nightSide } from "./night";
+import { WindLayer } from "./WindLayer";
 
 setWorkerUrl(workerUrl);
 
@@ -32,6 +35,11 @@ export const STATION_ID = "station";
 
 export type LayerId = "night" | "aurora" | "station" | "plates" | "tracks";
 export type Projection = "globe" | "mercator";
+
+/** Um lugar qualquer que a pessoa tocou. */
+export interface TappedPlace extends Place {
+  water: boolean;
+}
 
 export interface Padding {
   top: number;
@@ -114,11 +122,15 @@ export class WorldMap {
   private strikeTimer?: number;
   private visible: Record<LayerId, boolean> = { night: true, aurora: true, station: true, plates: false, tracks: true };
   private platesLoaded = false;
+  private place?: Place;
+  /** O momento mostrado ao voltar no tempo. */
+  private at?: number;
+  private wind?: WindLayer;
 
   constructor(
     container: HTMLElement,
     projection: Projection,
-    handlers: { onReady: () => void; onPick: (id: string) => void; onTap: () => void; onMove: (tiles: string) => void; onDrop: (place: Place) => void }
+    handlers: { onReady: () => void; onPick: (id: string) => void; onTap: () => void; onMove: (tiles: string) => void; onDrop: (place: Place) => void; onPlace: (place: TappedPlace) => void }
   ) {
     this.map = new MapLibreMap({
       container,
@@ -150,7 +162,13 @@ export class WorldMap {
       handlers.onTap();
       const id = this.hit(event.point.x, event.point.y);
       // A câmera aberta de dentro de um evento já está na ficha.
-      if (id && (this.cameras || id !== this.camera?.id)) handlers.onPick(id);
+      if (id && (this.cameras || id !== this.camera?.id)) return handlers.onPick(id);
+      const place = event.lngLat.wrap();
+      const back = this.map.project(place);
+      // No céu em volta do globo, o mapa responde com o ponto mais próximo da borda.
+      if (id || !this.ready || Math.hypot(back.x - event.point.x, back.y - event.point.y) > 4) return;
+      const water = this.map.queryRenderedFeatures(event.point, { layers: ["water"] }).length > 0;
+      handlers.onPlace({ latitude: place.lat, longitude: place.lng, water });
     });
     this.map.on("moveend", () => handlers.onMove(this.tiles()));
     this.map.on("mousemove", (event) => {
@@ -170,6 +188,7 @@ export class WorldMap {
     clearInterval(this.nightTimer);
     clearInterval(this.stationTimer);
     clearTimeout(this.strikeTimer);
+    this.wind?.remove();
     this.map.remove();
   }
 
@@ -193,14 +212,39 @@ export class WorldMap {
       this.platesLoaded = true;
       this.source("plates")?.setData("/plates.json");
     }
-    const shown = visible && !(layer === "night" && this.film?.below === "states") && !((layer === "station" || layer === "aurora") && (this.rippling || this.shape || this.radios || this.lightning));
+    const alone = this.rippling || this.shape || this.radios || this.lightning || this.wind || this.at !== undefined;
+    const shown = visible && !(layer === "night" && (this.film?.below === "states" || this.wind || this.at !== undefined)) && !((layer === "station" || layer === "aurora") && alone);
     LAYERS[layer].forEach((id) => this.map.getLayer(id) && this.map.setLayoutProperty(id, "visibility", shown ? "visible" : "none"));
   }
 
-  setEvents(events: WorldEvent[], selected?: WorldEvent): void {
+  /** Com `at`, os eventos são de um momento do passado. */
+  setEvents(events: WorldEvent[], selected?: WorldEvent, at?: number): void {
     this.events = events;
     this.selected = selected;
+    const moved = (this.at === undefined) !== (at === undefined);
+    this.at = at;
+    if (moved) this.refreshSky();
     this.paint();
+  }
+
+  /** Marca o lugar que a pessoa tocou. */
+  setPlace(place?: Place): void {
+    if (place === this.place) return;
+    this.place = place;
+    this.paint();
+  }
+
+  /** Os riscos do vento, com o mapa escurecido por baixo. */
+  setWind(field?: WindField): void {
+    if (!this.ready) return;
+    this.wind?.remove();
+    this.wind = field && new WindLayer(this.map, field);
+    this.map.setLayoutProperty("dim", "visibility", field ? "visible" : "none");
+    this.refreshSky();
+  }
+
+  private refreshSky(): void {
+    (["night", "station", "aurora"] as const).forEach((layer) => this.setLayer(layer, this.visible[layer]));
   }
 
   /** Com uma lista, o mapa mostra câmeras no lugar dos eventos. Só com a escolhida, ela se junta a eles. */
@@ -422,6 +466,12 @@ export class WorldMap {
     this.map.flyTo({ center: [longitude, latitude], zoom, padding, duration: prefersReducedMotion() ? 0 : 1800 });
   }
 
+  /** Traz o lugar tocado para a parte livre da tela, chegando só um pouco mais perto. */
+  flyToTapped({ longitude, latitude }: Place, padding: Padding): void {
+    const near = Math.max(this.map.getZoom(), 2.2 + polarZoom(latitude));
+    this.map.flyTo({ center: [longitude, latitude], zoom: near, padding, duration: prefersReducedMotion() ? 0 : 1200 });
+  }
+
   /** O globo inteiro, com este lado para a frente. */
   turnTo({ longitude, latitude }: Place, padding: Padding): void {
     const tilt = Math.max(-35, Math.min(35, latitude));
@@ -513,14 +563,8 @@ export class WorldMap {
     const [best] = this.map
       .queryRenderedFeatures(box, { layers: ["station", "quakes", "icons"] })
       .sort((a, b) => Number(b.properties.importance) - Number(a.properties.importance));
-    // As áreas dos avisos são enormes: só contam quando não há nada em cima.
-    const [area] = best
-      ? []
-      : this.map
-          .queryRenderedFeatures([x, y], { layers: ["alert-fill"] })
-          .sort((a, b) => Number(b.properties.importance) - Number(a.properties.importance));
-    const found = best ?? area;
-    return found && String(found.properties.id);
+    // Os avisos cobrem estados inteiros: tocar neles abre o lugar, e a ficha diz qual aviso vale ali.
+    return best && String(best.properties.id);
   }
 
   private paint(): void {
@@ -528,7 +572,7 @@ export class WorldMap {
     this.paintRadios();
     if (this.radios) return ["events", "alerts", "tracks", "selected"].forEach((id) => this.source(id)?.setData(EMPTY));
     if (this.cameras) return this.paintCameras(this.cameras);
-    const now = Date.now();
+    const now = this.at ?? Date.now();
     // O mais importante por último, para ficar por cima.
     const painted = this.rippling ? this.events.filter(({ id }) => id === this.selected?.id) : [...this.events].reverse();
     const features = painted.filter((event) => !event.area).map((event) =>
@@ -539,7 +583,8 @@ export class WorldMap {
         label: event.kind === "quake" ? magnitudeText(event.magnitude) : event.kind === "flood" || event.kind === "drought" ? `${event.title}: ${event.place ?? ""}` : event.title,
         color: eventColor(event),
         importance: importance(event),
-        recent: now - Date.parse(event.time) < DAY
+        recent: now - Date.parse(event.time) < DAY,
+        fade: this.at !== undefined && event.kind === "quake" ? 1 - (0.85 * (now - Date.parse(event.time))) / QUAKE_LINGER : 1
       })
     );
     // Uma câmera aberta a partir de um evento aparece junto com ele.
@@ -574,6 +619,11 @@ export class WorldMap {
         )
       )
     );
+    if (this.place && !this.selected) {
+      const { longitude, latitude } = this.place;
+      this.source("selected")?.setData(collection([{ type: "Feature", properties: { magnitude: 4 }, geometry: { type: "Point", coordinates: [longitude, latitude] } }]));
+      return;
+    }
     this.source("selected")?.setData(
       this.selected && !this.selected.area ? collection([point(this.selected, { magnitude: this.selected.magnitude ?? 5.5 })]) : EMPTY
     );

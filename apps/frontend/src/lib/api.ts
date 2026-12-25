@@ -1,9 +1,11 @@
 import { Camera } from "./cameras";
 import { LightningResponse } from "./lightning";
 import { RadioStation } from "./radios";
+import { WorldHistory } from "./history";
 import { DisasterShape } from "./shapes";
 import { Place } from "./sphere";
 import { AlertsResponse, City, Forecast, SkySnapshot, StationPass, WorldSnapshot } from "./types";
+import { WindField } from "./wind";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
 
@@ -85,3 +87,7 @@ export const fetchLightning = (since: number, signal?: AbortSignal) => get<Light
 export const fetchRadios = (signal?: AbortSignal) => get<RadioStation[]>("/radios", {}, signal);
 
 export const fetchShapes = (signal?: AbortSignal) => get<DisasterShape[]>("/world/shapes", {}, signal);
+
+export const fetchWind = (signal?: AbortSignal) => get<WindField>("/world/wind", {}, signal);
+
+export const fetchHistory = (signal?: AbortSignal) => get<WorldHistory>("/world/history", {}, signal);

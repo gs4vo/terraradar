@@ -119,6 +119,7 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
       road("road-small", ["minor", "service"], 13.5, "#ffffff", [13.5, 0.8, 18, 12]),
       road("road-main", ["secondary", "tertiary"], 11, "#fffaf0", [11, 1.2, 18, 17]),
       road("road-big", ["motorway", "trunk", "primary"], 7, "#ffdf8c", [7, 0.7, 12, 2.6, 18, 23]),
+      { id: "dim", type: "background", layout: { visibility: "none" }, paint: { "background-color": "#10133c", "background-opacity": 0.72 } },
       {
         id: "states",
         type: "line",
@@ -310,7 +311,7 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
         type: "circle",
         source: "events",
         filter: ["all", ["==", ["get", "kind"], "quake"], ["get", "recent"]],
-        paint: { "circle-radius": byMagnitude(4, 10, 5, 17, 7, 34), "circle-color": ["get", "color"], "circle-opacity": 0.28 }
+        paint: { "circle-radius": byMagnitude(4, 10, 5, 17, 7, 34), "circle-color": ["get", "color"], "circle-opacity": ["*", 0.28, ["get", "fade"]] }
       },
       {
         id: "selected",
@@ -385,7 +386,8 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
           "circle-color": ["get", "color"],
           "circle-stroke-color": "#fff",
           "circle-stroke-width": 1.5,
-          "circle-opacity": 0.92
+          "circle-stroke-opacity": ["get", "fade"],
+          "circle-opacity": ["*", 0.92, ["get", "fade"]]
         }
       },
       {
@@ -399,7 +401,7 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
           "text-size": byMagnitude(5, 10, 7, 16),
           "symbol-sort-key": ["-", 0, ["get", "magnitude"]]
         },
-        paint: { "text-color": "#fff" }
+        paint: { "text-color": "#fff", "text-opacity": ["get", "fade"] }
       },
       {
         id: "icons",

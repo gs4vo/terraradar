@@ -1,19 +1,22 @@
 import { ReactNode, useCallback, useEffect, useRef } from "react";
 import { clamp } from "../lib/math";
-import { HALF_FRACTION, isWide, PEEK_HEIGHT, SheetState } from "./panel";
+import { briefHeight, HALF_FRACTION, isWide, PEEK_HEIGHT, SheetState } from "./panel";
 
 const STATES: SheetState[] = ["full", "half", "peek"];
-const NEXT: Record<SheetState, SheetState> = { peek: "half", half: "full", full: "peek" };
+const PLACE_STATES: SheetState[] = ["full", "brief", "peek"];
+const NEXT: Record<SheetState, SheetState> = { peek: "half", brief: "full", half: "full", full: "peek" };
 
 interface Props {
   state: SheetState;
+  /** Para no meio mais embaixo, na ficha de um lugar. */
+  brief?: boolean;
   onState: (state: SheetState) => void;
   header: ReactNode;
   children: ReactNode;
 }
 
 /** No celular, painel que sobe com o dedo; em telas largas, coluna fixa à esquerda. */
-export function Sheet({ state, onState, header, children }: Props) {
+export function Sheet({ state, brief = false, onState, header, children }: Props) {
   const ref = useRef<HTMLElement>(null);
   const drag = useRef<{ y: number; offset: number; moved: number; time: number }>(undefined);
   const suppressClick = useRef(false);
@@ -22,7 +25,7 @@ export function Sheet({ state, onState, header, children }: Props) {
     const sheet = ref.current!;
     const available = sheet.parentElement!.clientHeight;
     if (target === "full") return 0;
-    return sheet.offsetHeight - (target === "half" ? available * HALF_FRACTION : PEEK_HEIGHT);
+    return sheet.offsetHeight - (target === "half" ? available * HALF_FRACTION : target === "brief" ? briefHeight(available) : PEEK_HEIGHT);
   }, []);
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export function Sheet({ state, onState, header, children }: Props) {
     if (!current || Math.abs(current.moved) <= 4) return;
     const speed = current.moved / Math.max(1, event.timeStamp - current.time);
     const target = current.offset + current.moved + speed * 180;
-    const nearest = STATES.reduce((best, option) =>
+    const nearest = (brief ? PLACE_STATES : STATES).reduce((best, option) =>
       Math.abs(offsetOf(option) - target) < Math.abs(offsetOf(best) - target) ? option : best
     );
     const sheet = ref.current!;
@@ -66,7 +69,7 @@ export function Sheet({ state, onState, header, children }: Props) {
   };
 
   return (
-    <section className="sheet" ref={ref} aria-label="Eventos">
+    <section className="sheet" data-state={state} ref={ref} aria-label="Eventos">
       <div
         className="sheet-grip"
         onPointerDown={(event) => {
@@ -82,7 +85,7 @@ export function Sheet({ state, onState, header, children }: Props) {
           type="button"
           className="sheet-handle"
           aria-label={state === "full" ? "Recolher a lista" : "Abrir a lista"}
-          onClick={() => !suppressClick.current && onState(NEXT[state])}
+          onClick={() => !suppressClick.current && onState(brief && state === "peek" ? "brief" : NEXT[state])}
         />
         {header}
       </div>
