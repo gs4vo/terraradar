@@ -579,6 +579,22 @@
   width: 100%;
   height: 100%;
 }
+.tv-search {
+  width: 100%;
+  min-height: 46px;
+  margin: 4px 0 6px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 23px;
+  background: var(--line);
+  color: var(--ink);
+  font: inherit;
+  /* Menos que isto e o iPhone aproxima a tela ao digitar. */
+  font-size: 16px;
+}
+.tv-more {
+  margin-top: 14px;
+}
 .tv-player p {
   padding: 0 24px;
   text-align: center;

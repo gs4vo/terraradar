@@ -409,7 +409,7 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
         layout: {
           "icon-image": ["match", ["get", "kind"], "webcam", "camera", ["get", "kind"]],
           // As câmeras de foto, muito mais numerosas, ficam menores que as ao vivo.
-          "icon-size": ["match", ["get", "kind"], "webcam", 0.62, 0.95],
+          "icon-size": ["match", ["get", "kind"], "webcam", 0.62, "tv", 0.6, 0.95],
           "icon-allow-overlap": true,
           "text-field": ["step", ["zoom"], "", 2.5, ["get", "label"]],
           "text-font": BOLD,

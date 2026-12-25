@@ -1,38 +1,81 @@
 import { Camera } from "./cameras";
-import list from "./tv.json";
+
+export type TvKind = "news" | "music" | "kids" | "sports" | "culture" | "religious" | "legislative";
 
 export interface TvChannel {
   id: string;
   name: string;
-  place: string;
+  /** Vazio quando só se sabe o país. */
+  city?: string;
+  /** Código de duas letras. */
   country: string;
-  language: string;
+  language?: string;
+  kind?: TvKind;
   latitude: number;
   longitude: number;
-  /** Sinal ao vivo do próprio servidor da emissora. */
+  /** Sinal ao vivo do servidor da emissora, ou de quem ela contrata para transmitir. */
   stream: string;
-  /** Página oficial. */
+  /** Site oficial. */
   url: string;
 }
 
-/**
- * Emissoras públicas ou abertas que transmitem de graça na internet, sempre pelo endereço delas.
- * Duas da mesma cidade ficam um pouco afastadas no mapa. `npm run tv` confere se continuam no ar.
- * Se uma emissora pedir para sair, basta apagar a linha dela em tv.json.
- */
-export const CHANNELS: TvChannel[] = list;
+export type TvFilter = "all" | "BR" | TvKind;
 
-/** Primeiro as do Brasil, depois as de línguas mais fáceis para quem fala português. */
-const ORDER = ["português", "espanhol", "inglês", "francês"];
-const rank = ({ country, language }: TvChannel) => (country === "BR" ? -1 : ORDER.includes(language) ? ORDER.indexOf(language) : ORDER.length);
-export const LISTED = [...CHANNELS].sort((a, b) => rank(a) - rank(b));
+export const TV_FILTERS: Array<[TvFilter, string]> = [
+  ["all", "Todos"],
+  ["BR", "Brasil"],
+  ["news", "Notícias"],
+  ["music", "Música"],
+  ["culture", "Cultura e educação"],
+  ["kids", "Infantil"],
+  ["sports", "Esportes"],
+  ["religious", "Religião"],
+  ["legislative", "Política ao vivo"]
+];
+
+/**
+ * Canais que as emissoras abrem de graça na internet. Só entra sinal que sai do domínio da própria
+ * emissora ou que o site oficial dela usa. A lista é grande: só é baixada quando se abre a TV.
+ * `npm run tv` confere quais continuam no ar. Se uma emissora pedir para sair, basta apagar a linha dela.
+ */
+export const loadChannels = async (): Promise<TvChannel[]> => (await import("./tv.json")).default as TvChannel[];
+
+const countries = new Intl.DisplayNames("pt-BR", { type: "region", fallback: "code" });
+export const countryOf = ({ country }: TvChannel) => countries.of(country) ?? country;
+export const placeOf = (channel: TvChannel) => [channel.city, countryOf(channel)].filter(Boolean).join(", ");
+
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Os canais de um filtro que combinam com a busca por nome, lugar ou língua: Brasil primeiro, depois por país. */
+export function find(channels: TvChannel[], filter: TvFilter, search = ""): TvChannel[] {
+  const words = plain(search).split(/\s+/).filter(Boolean);
+  return channels
+    .filter((channel) => filter === "all" || (filter === "BR" ? channel.country === "BR" : channel.kind === filter))
+    .map((channel) => ({ channel, country: countryOf(channel), text: plain(`${channel.name} ${placeOf(channel)} ${channel.language ?? ""}`) }))
+    .filter(({ text }) => words.every((word) => text.includes(word)))
+    .sort((a, b) => Number(b.channel.country === "BR") - Number(a.channel.country === "BR") || a.country.localeCompare(b.country, "pt-BR"))
+    .map(({ channel }) => channel);
+}
 
 /** Para o mapa, um canal é um ponto como o das câmeras. */
-export const asPoint = ({ id, name, place, latitude, longitude, url }: TvChannel): Camera => ({
-  id, title: name, place, latitude, longitude, url, live: true, player: "", credit: name, icon: "tv"
+export const asPoint = (channel: TvChannel): Camera => ({
+  id: channel.id,
+  title: channel.name,
+  place: placeOf(channel),
+  latitude: channel.latitude,
+  longitude: channel.longitude,
+  url: channel.url,
+  live: true,
+  player: "",
+  credit: channel.name,
+  icon: "tv"
 });
 
-export function surpriseChannel(current?: string, random = Math.random()): TvChannel {
-  const others = CHANNELS.filter(({ id }) => id !== current);
-  return others[Math.floor(random * others.length)]!;
+/** Sorteia primeiro o país: senão quase sempre sairiam os que têm mais canais. */
+export function surpriseChannel(channels: TvChannel[], current?: string, random = Math.random): TvChannel | undefined {
+  const others = channels.filter(({ id }) => id !== current);
+  const names = [...new Set(others.map(({ country }) => country))];
+  const country = names[Math.floor(random() * names.length)];
+  const options = others.filter((channel) => channel.country === country);
+  return options[Math.floor(random() * options.length)];
 }

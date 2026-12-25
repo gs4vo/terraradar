@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LISTED, TvChannel } from "../lib/tv";
+import { placeOf, TvChannel } from "../lib/tv";
 import { BackButton } from "./BackButton";
 import { TV } from "./WorldMap";
 
@@ -75,24 +75,60 @@ function TvPlayer({ channel }: { channel: TvChannel }) {
   );
 }
 
-export function TvList({ onPick }: { onPick: (channel: TvChannel) => void }) {
+const PAGE = 60;
+
+interface ListProps {
+  channels?: TvChannel[];
+  failed: boolean;
+  search: string;
+  onSearch: (search: string) => void;
+  onPick: (channel: TvChannel) => void;
+}
+
+export function TvList({ channels, failed, search, onSearch, onPick }: ListProps) {
+  const [shown, setShown] = useState(PAGE);
   return (
     <>
+      <input
+        type="search"
+        className="tv-search"
+        placeholder="Buscar país, canal ou língua"
+        aria-label="Buscar país, canal ou língua"
+        value={search}
+        onChange={(event) => {
+          setShown(PAGE);
+          onSearch(event.target.value);
+        }}
+      />
+      {!channels && (
+        <p className="empty" role="status">
+          {failed ? "Não foi possível buscar os canais agora." : "Buscando os canais…"}
+        </p>
+      )}
+      {channels?.length === 0 && <p className="empty">Nenhum canal encontrado.</p>}
       <ul className="events">
-        {LISTED.map((channel) => (
+        {channels?.slice(0, shown).map((channel) => (
           <li key={channel.id}>
             <button type="button" onClick={() => onPick(channel)}>
               <TvBadge />
               <span>
                 <b>{channel.name}</b>
-                <small>{channel.place}</small>
-                <small>Em {channel.language}</small>
+                <small>{placeOf(channel)}</small>
+                {channel.language && <small>Em {channel.language}</small>}
               </span>
             </button>
           </li>
         ))}
       </ul>
-      <p className="note">Canais que as próprias emissoras transmitem de graça na internet. O sinal vem direto delas. O Terra Radar não tem ligação com nenhuma.</p>
+      {channels && channels.length > shown && (
+        <button type="button" className="pill quiet tv-more" onClick={() => setShown(shown + PAGE)}>
+          Ver mais canais
+        </button>
+      )}
+      <p className="note">
+        Canais que as emissoras abrem de graça na internet. O sinal vem direto delas, e alguns ficam fechados fora do país de origem. O Terra
+        Radar não tem ligação com nenhuma.
+      </p>
     </>
   );
 }
@@ -103,8 +139,8 @@ export function TvDetail({ channel, onBack }: { channel: TvChannel; onBack: () =
       <BackButton onBack={onBack} label="Todos os canais" />
       <TvPlayer key={channel.id} channel={channel} />
       <h2>{channel.name}</h2>
-      <p>{channel.place}</p>
-      <p>Em {channel.language}.</p>
+      <p>{placeOf(channel)}</p>
+      {channel.language && <p>Em {channel.language}.</p>}
       <a href={channel.url} target="_blank" rel="noopener noreferrer">
         Site oficial
       </a>

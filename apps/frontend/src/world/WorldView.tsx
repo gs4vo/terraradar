@@ -12,7 +12,7 @@ import { radio, useRadio } from "../lib/radioPlayer";
 import { closest, RadioStation, surpriseRadio } from "../lib/radios";
 import { areaKm2, coverSentence, DisasterShape, moveOutline, sizeSentence } from "../lib/shapes";
 import { Place } from "../lib/sphere";
-import { asPoint, CHANNELS, surpriseChannel, TvChannel } from "../lib/tv";
+import { asPoint, find, loadChannels, surpriseChannel, TV_FILTERS, TvChannel, TvFilter } from "../lib/tv";
 import { storiesOf, Story } from "../lib/today";
 import { readStored, writeStored } from "../lib/storage";
 import { City, Forecast, WorldEventKind, WorldSnapshot } from "../lib/types";
@@ -37,7 +37,6 @@ import { ShapeDetail, ShapeList } from "./WhatIf";
 import { LayerId, Padding, Projection, STATION_ID, WorldMap } from "./WorldMap";
 
 const MINUTE = 60_000;
-const TV_POINTS = CHANNELS.map(asPoint);
 const FILTERS = ["all", ...(Object.keys(KINDS) as WorldEventKind[])] as const;
 const SOLAR_STORMS = ["", "fraca", "moderada", "forte", "severa", "extrema"];
 const LAYER_LABELS: Array<[LayerId, string]> = [
@@ -176,6 +175,15 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
   const [tvOn, setTvOn] = useState(false);
   const [channel, setChannel] = useState<TvChannel>();
+  const [tvFilter, setTvFilter] = useState<TvFilter>("all");
+  const [tvSearch, setTvSearch] = useState("");
+  const { data: allChannels, isError: tvFailed } = useQuery({ queryKey: ["tv"], queryFn: loadChannels, staleTime: Infinity, enabled: tvOn });
+  const channels = useMemo(() => allChannels && find(allChannels, tvFilter, tvSearch), [allChannels, tvFilter, tvSearch]);
+  const tvPoints = useMemo(() => channels?.map(asPoint) ?? [], [channels]);
+  const channelsRef = useRef(allChannels);
+  useEffect(() => {
+    channelsRef.current = allChannels;
+  }, [allChannels]);
   const [lightningOn, setLightningOn] = useState(false);
   const { data: lightning, isError: lightningFailed } = useQuery<Lightning>({
     queryKey: ["lightning"],
@@ -205,7 +213,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
       bodyRef.current?.scrollTo(0, 0);
       return;
     }
-    const chosenChannel = CHANNELS.find((option) => option.id === id);
+    const chosenChannel = channelsRef.current?.find((option) => option.id === id);
     if (chosenChannel) {
       radio.stop();
       setChannel(chosenChannel);
@@ -254,9 +262,9 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   useEffect(() => mapRef.current?.setShape(placed?.shape, placed?.at), [placed]);
   useEffect(() => {
     const map = mapRef.current;
-    if (tvOn) map?.setCameras(TV_POINTS, channel && asPoint(channel));
+    if (tvOn) map?.setCameras(tvPoints, channel && asPoint(channel));
     else map?.setCameras(cameras?.filter(({ id }) => id !== STATION_CAMERA), camera);
-  }, [cameras, camera, tvOn, channel]);
+  }, [cameras, camera, tvOn, tvPoints, channel]);
   // Onde o sol nasce agora pode estar do outro lado do globo: vira para a primeira câmera, uma vez só.
   const sunrise = cameraFilter === "sun" && topCameras ? cameras?.[0] : undefined;
   const turnedRef = useRef(false);
@@ -321,6 +329,10 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     pick(next.id);
     mapRef.current?.flyToPlace(next.longitude, next.latitude, padding("half"), 3.4);
   };
+  const surpriseTv = () => {
+    const next = surpriseChannel(channels ?? [], channel?.id);
+    if (next) visitChannel(next);
+  };
   /** Câmeras, rádios, TV, raios e "E se fosse aqui?" nunca ficam ligados juntos. */
   const leaveModes = () => {
     setCameraFilter(undefined);
@@ -329,6 +341,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     setLightningOn(false);
     setTvOn(false);
     setChannel(undefined);
+    setTvFilter("all");
+    setTvSearch("");
   };
   const toggleTv = () => {
     leaveModes();
@@ -530,6 +544,22 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               TV
             </button>
           )}
+          {tvOn &&
+            TV_FILTERS.map(([option, label]) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={tvFilter === option}
+                onClick={() => {
+                  setTvFilter(option);
+                  setChannel(undefined);
+                  setSheet("half");
+                  bodyRef.current?.scrollTo(0, 0);
+                }}
+              >
+                {label}
+              </button>
+            ))}
           {(plain || lightningOn) && (
             <button type="button" className="film-chip" aria-pressed={lightningOn} onClick={toggleLightning}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -662,8 +692,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             </div>
           ) : tvOn ? (
             <div className="sheet-header">
-              <h1>TV do mundo</h1>
-              <button type="button" className="pill" onClick={() => visitChannel(surpriseChannel(channel?.id))}>
+              <h1>{channels ? `${channels.length} ${channels.length === 1 ? "canal" : "canais"}` : "TV do mundo"}</h1>
+              <button type="button" className="pill" onClick={surpriseTv} disabled={!channels?.length}>
                 Me surpreenda
               </button>
             </div>
@@ -718,7 +748,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             channel && !hidden ? (
               <TvDetail channel={channel} onBack={() => setChannel(undefined)} />
             ) : (
-              <TvList onPick={visitChannel} />
+              <TvList key={tvFilter} channels={channels} failed={tvFailed} search={tvSearch} onSearch={setTvSearch} onPick={visitChannel} />
             )
           ) : lightningOn ? (
             <LightningPanel
