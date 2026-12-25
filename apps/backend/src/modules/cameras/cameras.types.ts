@@ -1,3 +1,5 @@
+export type CameraKind = "beach" | "city" | "nature";
+
 /** Uma câmera do catálogo mundial da Windy. A maioria manda fotos em sequência, e não vídeo. */
 export interface WorldCamera {
   id: string;
@@ -6,6 +8,7 @@ export interface WorldCamera {
   country?: string;
   latitude: number;
   longitude: number;
+  kind?: CameraKind;
   live: boolean;
   updatedAt: string;
   /** Endereço do player, para usar em um iframe. */

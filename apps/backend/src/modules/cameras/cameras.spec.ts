@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clustersUrl, parseTiles, toCameras } from "./windy";
+import { clustersUrl, parseTiles, toCameras, topUrls } from "./windy";
 
 test("lê os blocos do mapa e recusa o que não presta", () => {
   assert.deepEqual(parseTiles("4/5/8,4/6/8,4/5/8"), [{ z: 4, x: 5, y: 8 }, { z: 4, x: 6, y: 8 }]);
@@ -40,4 +40,25 @@ test("só aceita câmeras ativas com player da própria Windy", () => {
   assert.equal(first!.place, "Sydney, Nova Gales do Sul, Austrália");
   assert.equal(first!.live, false);
   assert.deepEqual(toCameras({ error: "Forbidden" }), []);
+});
+
+test("as mais vistas de cada filtro, em páginas de 50", () => {
+  const brazil = topUrls("BR")!.map((url) => new URL(url).searchParams);
+  assert.deepEqual(brazil.map((params) => params.get("offset")), ["0", "50", "100", "150", "200"]);
+  assert.ok(brazil.every((params) => params.get("countries") === "BR" && params.get("limit") === "50"));
+  assert.equal(topUrls("all")!.length, 7);
+  for (const bad of ["", "volcano", "constructor"]) assert.equal(topUrls(bad), null, bad);
+});
+
+test("lê a lista em páginas e o assunto da câmera", () => {
+  const webcam = (id: number, ...categories: string[]) => ({
+    webcamId: id,
+    title: "Câmera",
+    status: "active",
+    location: { latitude: 1, longitude: 1 },
+    player: { day: "https://webcams.windy.com/x" },
+    categories: categories.map((name) => ({ id: name }))
+  });
+  const cameras = toCameras({ total: 4, webcams: [webcam(1, "coast", "beach"), webcam(2, "landscape", "city"), webcam(3, "mountain"), webcam(4, "traffic")] });
+  assert.deepEqual(cameras.map(({ kind }) => kind), ["beach", "city", "nature", undefined]);
 });

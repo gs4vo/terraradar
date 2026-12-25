@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ShareDialog } from "../ShareDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchCameras, fetchPasses, fetchShapes, fetchSky, fetchWorld, roundCoordinate } from "../lib/api";
-import { bestFirst, Camera, CameraFilter, CAMERA_FILTERS, CAMERAS, matches, STATION_CAMERA, surprise } from "../lib/cameras";
+import { fetchCameras, fetchPasses, fetchShapes, fetchSky, fetchTopCameras, fetchWorld, roundCoordinate } from "../lib/api";
+import { bestFirst, Camera, CameraFilter, CAMERA_FILTERS, CAMERAS, join, matches, STATION_CAMERA, surprise, WINDY_GROUPS } from "../lib/cameras";
 import { defaultCity } from "../lib/cities";
 import { fetchRadar } from "../lib/radar";
 import { fetchSatellite } from "../lib/satellite";
@@ -129,12 +129,18 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const told = story && typeof story.place === "object" && "event" in story.place ? story.place.event : undefined;
   const selected = told ?? (selectedId ? events.find((event) => event.id === selectedId) : undefined);
 
+  const { data: topCameras } = useQuery({
+    queryKey: ["topCameras", cameraFilter],
+    queryFn: ({ signal }) => fetchTopCameras(cameraFilter!, signal),
+    staleTime: 10 * MINUTE,
+    enabled: cameraFilter !== undefined && WINDY_GROUPS.includes(cameraFilter) && !hidden
+  });
   const cameras = useMemo(() => {
     if (!cameraFilter) return undefined;
     const chosen = CAMERAS.filter((camera) => matches(camera, cameraFilter));
-    // O catálogo da Windy não separa por assunto do nosso jeito: só entra sem filtro ou no Brasil.
-    return tiles === "" ? chosen : [...chosen, ...(windy ?? []).filter((camera) => matches(camera, cameraFilter))];
-  }, [cameraFilter, tiles, windy]);
+    const near = tiles === "" ? [] : (windy ?? []).filter((camera) => matches(camera, cameraFilter));
+    return join(chosen, [...(topCameras ?? []), ...near]);
+  }, [cameraFilter, tiles, windy, topCameras]);
   const [openCamera, setOpenCamera] = useState<Camera>();
   const camera = cameras && openCamera;
 

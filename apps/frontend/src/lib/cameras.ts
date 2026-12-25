@@ -34,6 +34,9 @@ export const CAMERA_FILTERS: Array<[CameraFilter, string]> = [
   ["space", "Espaço"]
 ];
 
+/** Os filtros que a Windy também sabe separar. */
+export const WINDY_GROUPS: CameraFilter[] = ["all", "BR", "beach", "city", "nature"];
+
 /** Esta não fica parada em um lugar: segue a Estação Espacial. */
 export const STATION_CAMERA = "iss";
 
@@ -69,6 +72,12 @@ export const bestFirst = (cameras: Camera[], now: number) => [
   ...cameras.filter((camera) => worthNow(camera, now)),
   ...cameras.filter((camera) => !worthNow(camera, now))
 ];
+
+/** A nossa seleção, depois as da Windy sem repetir: primeiro as de vídeo ao vivo. */
+export function join(chosen: Camera[], windy: Camera[]): Camera[] {
+  const unique = [...new Map(windy.map((camera) => [camera.id, camera])).values()];
+  return [...chosen, ...unique.filter(({ live }) => live), ...unique.filter(({ live }) => !live)];
+}
 
 /** Uma câmera qualquer, diferente da que já está aberta. */
 export function surprise(cameras: Camera[], now: number, current?: string, random = Math.random()): Camera | undefined {

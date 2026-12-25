@@ -66,4 +66,10 @@ export const fetchCameras = async (tiles: string, signal?: AbortSignal): Promise
   return cameras.map((camera) => ({ ...camera, credit: "Windy" }));
 };
 
+/** As mais vistas de um filtro, para o globo já abrir cheio. */
+export const fetchTopCameras = async (group: string, signal?: AbortSignal): Promise<Camera[]> => {
+  const { cameras } = await get<{ cameras: Array<Omit<Camera, "credit">> }>("/cameras/top", { group }, signal);
+  return cameras.map((camera) => ({ ...camera, credit: "Windy" }));
+};
+
 export const fetchShapes = (signal?: AbortSignal) => get<DisasterShape[]>("/world/shapes", {}, signal);

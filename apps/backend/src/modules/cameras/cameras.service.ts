@@ -29,15 +29,22 @@ export class CamerasService {
     return this.key !== undefined;
   }
 
-  async inTiles(tiles: Tile[]): Promise<WorldCamera[]> {
+  inTiles(tiles: Tile[]): Promise<WorldCamera[]> {
+    return this.collect(tiles.map((tile) => [`${tile.z}/${tile.x}/${tile.y}`, clustersUrl(tile)]));
+  }
+
+  top(group: string, urls: string[]): Promise<WorldCamera[]> {
+    return this.collect(urls.map((url, index) => [`top/${group}/${index}`, url]));
+  }
+
+  /** Junta vários pedidos sem repetir câmera. Se um falhar, os outros continuam valendo. */
+  private async collect(requests: Array<[name: string, url: string]>): Promise<WorldCamera[]> {
     if (!this.key) return [];
     const headers = { "x-windy-api-key": this.key };
     const found = await Promise.all(
-      tiles.map((tile) =>
+      requests.map(([name, url]) =>
         this.cache
-          .staleWhileRevalidate(`cameras:${tile.z}/${tile.x}/${tile.y}`, FRESH, STALE, async () =>
-            toCameras(await this.http.getJson<unknown>(clustersUrl(tile), { headers }))
-          )
+          .staleWhileRevalidate(`cameras:v2:${name}`, FRESH, STALE, async () => toCameras(await this.http.getJson<unknown>(url, { headers })))
           .catch((error: unknown) => {
             this.logger.warn(`Câmeras da Windy: ${error instanceof Error ? error.message : "erro desconhecido"}`);
             return [];

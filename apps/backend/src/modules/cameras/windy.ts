@@ -1,5 +1,5 @@
 import { optionalNumber, optionalString } from "../../common/utils/records";
-import { WorldCamera } from "./cameras.types";
+import { CameraKind, WorldCamera } from "./cameras.types";
 
 export interface Tile {
   z: number;
@@ -23,15 +23,43 @@ export function parseTiles(text: string): Tile[] | null {
   return tiles.length <= MAX_TILES && tiles.every((tile) => tile !== null) ? tiles : null;
 }
 
+const API = "https://api.windy.com/webcams/api/v3";
+const INCLUDE = "location,player,urls,categories";
+
 export function clustersUrl({ z, x, y }: Tile): string {
   const longitude = (column: number) => (column / 2 ** z) * 360 - 180;
   const latitude = (row: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * row) / 2 ** z))) * 180) / Math.PI;
-  const url = new URL("https://api.windy.com/webcams/api/v3/map/clusters");
+  const url = new URL(`${API}/map/clusters`);
   const params = { northLat: latitude(y), southLat: latitude(y + 1), westLon: longitude(x), eastLon: longitude(x + 1), zoom: z };
   Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(Number(value.toFixed(6)))));
   url.searchParams.set("lang", "pt");
-  url.searchParams.set("include", "location,player,urls");
+  url.searchParams.set("include", INCLUDE);
   return url.toString();
+}
+
+/** A Windy entrega no máximo 50 câmeras por pedido. */
+const PAGE = 50;
+const pages = (count: number, params: Record<string, string>) =>
+  Array.from({ length: count }, (_, page) => ({ ...params, offset: String(page * PAGE) }));
+const each = (name: string, values: string[]) => values.map((value) => ({ [name]: value, offset: "0" }));
+
+/** O que aparece assim que se abre cada filtro, antes de aproximar o mapa. */
+const TOP: Record<string, Array<Record<string, string>>> = {
+  all: each("continents", ["SA", "NA", "EU", "AF", "AS", "OC", "AN"]),
+  // Folga para o Brasil inteiro: eram 168 em dezembro de 2026.
+  BR: pages(5, { countries: "BR" }),
+  beach: pages(4, { categories: "beach" }),
+  city: pages(4, { categories: "city" }),
+  nature: each("categories", ["mountain", "forest", "lake", "landscape"])
+};
+
+/** Os pedidos das câmeras mais vistas de um filtro; nulo se o filtro não existe. */
+export function topUrls(group: string): string[] | null {
+  if (!Object.hasOwn(TOP, group)) return null;
+  return TOP[group]!.map((params) => {
+    const query = { ...params, limit: String(PAGE), sortKey: "popularity", sortDirection: "desc", lang: "pt", include: INCLUDE };
+    return `${API}/webcams?${new URLSearchParams(query)}`;
+  });
 }
 
 type Fields = Record<string, unknown>;
@@ -43,9 +71,20 @@ const windyUrl = (value: unknown) => {
   return text && /^https:\/\/([\w-]+\.)?windy\.com\//.test(text) ? text : undefined;
 };
 
+/** O assunto da câmera, com os nomes dos filtros do app. */
+function kindOf(categories: unknown): CameraKind | undefined {
+  const ids = Array.isArray(categories) ? categories.map((category) => fields(category).id) : [];
+  const has = (...names: string[]) => names.some((name) => ids.includes(name));
+  if (has("beach")) return "beach";
+  if (has("city", "square")) return "city";
+  return has("mountain", "forest", "lake", "landscape") ? "nature" : undefined;
+}
+
+/** Aceita as duas respostas da Windy: a lista pura do mapa e a lista em páginas. */
 export function toCameras(response: unknown): WorldCamera[] {
-  if (!Array.isArray(response)) return [];
-  return response.map(fields).flatMap((webcam): WorldCamera[] => {
+  const list = Array.isArray(response) ? response : fields(response).webcams;
+  if (!Array.isArray(list)) return [];
+  return list.map(fields).flatMap((webcam): WorldCamera[] => {
     const location = fields(webcam.location);
     const player = fields(webcam.player);
     const live = windyUrl(player.live);
@@ -62,6 +101,7 @@ export function toCameras(response: unknown): WorldCamera[] {
         country: optionalString(location.country_code),
         latitude,
         longitude,
+        kind: kindOf(webcam.categories),
         live: live !== undefined,
         updatedAt: optionalString(webcam.lastUpdatedOn) ?? "",
         player: embed,
