@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { ShareDialog } from "../ShareDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchCameras, fetchPasses, fetchRadios, fetchShapes, fetchSky, fetchTopCameras, fetchWorld, roundCoordinate } from "../lib/api";
+import { fetchCameras, fetchLightning, fetchPasses, fetchRadios, fetchShapes, fetchSky, fetchTopCameras, fetchWorld, roundCoordinate } from "../lib/api";
 import { bestFirst, Camera, CameraFilter, CAMERA_FILTERS, CAMERAS, join, matches, STATION_CAMERA, surprise, WINDY_GROUPS } from "../lib/cameras";
 import { defaultCity } from "../lib/cities";
+import { Bolt, Lightning, merge } from "../lib/lightning";
 import { hasPlace } from "../lib/nearby";
 import { fetchRadar } from "../lib/radar";
 import { fetchSatellite } from "../lib/satellite";
@@ -21,6 +22,7 @@ import { CameraDetail, CameraList, WindyCredit } from "./Cameras";
 import { EventBadge } from "./EventBadge";
 import { EventDetail } from "./EventDetail";
 import { FilmBar, FilmKind } from "./FilmBar";
+import { LightningPanel } from "./LightningPanel";
 import { NearbyCameras } from "./NearbyCameras";
 import { HALF_FRACTION, isWide, PANEL_WIDTH, PEEK_HEIGHT, SheetState } from "./panel";
 import { QuakeWaves } from "./QuakeWaves";
@@ -169,6 +171,24 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   }, [radios]);
   const tune = useCallback((station: RadioStation) => radio.play(station, closest(radiosRef.current ?? [], station, 4)), []);
 
+  const [lightningOn, setLightningOn] = useState(false);
+  const { data: lightning, isError: lightningFailed } = useQuery<Lightning>({
+    queryKey: ["lightning"],
+    queryFn: async ({ signal, client }) => {
+      const old = client.getQueryData<Lightning>(["lightning"]);
+      return merge(old, await fetchLightning(old?.last ?? 0, signal), Date.now());
+    },
+    // Vários milhares de pontos: comparar um a um com os antigos custaria mais que trocar.
+    structuralSharing: false,
+    refetchInterval: 10_000,
+    enabled: lightningOn && !hidden
+  });
+  const paintBolts = useCallback((bolts: Bolt[], at: number) => mapRef.current?.setBolts(bolts, at), []);
+  const strikeBolts = useCallback((bolts: Bolt[]) => mapRef.current?.strike(bolts) ?? 0, []);
+  useEffect(() => {
+    if (!lightningOn) mapRef.current?.setBolts();
+  }, [lightningOn]);
+
   const camerasRef = useRef(cameras);
   useEffect(() => {
     camerasRef.current = cameras;
@@ -215,8 +235,9 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     };
   }, [pick]);
 
-  // Com a mancha no mapa, os eventos só atrapalhariam a comparação.
-  useEffect(() => mapRef.current?.setEvents(whatIf ? [] : shown, whatIf ? undefined : selected), [shown, selected, whatIf]);
+  // Com a mancha ou os raios no mapa, os eventos só atrapalhariam.
+  const clearMap = whatIf || lightningOn;
+  useEffect(() => mapRef.current?.setEvents(clearMap ? [] : shown, clearMap ? undefined : selected), [shown, selected, clearMap]);
   useEffect(() => mapRef.current?.setShape(placed?.shape, placed?.at), [placed]);
   useEffect(() => {
     const map = mapRef.current;
@@ -282,10 +303,24 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     setWhatIf(false);
     setPlaced(undefined);
   };
-  const toggleRadios = () => {
-    setRadiosOn(!radiosOn);
+  /** Câmeras, rádios, raios e "E se fosse aqui?" nunca ficam ligados juntos. */
+  const leaveModes = () => {
     setCameraFilter(undefined);
     leaveWhatIf();
+    setRadiosOn(false);
+    setLightningOn(false);
+  };
+  const toggleLightning = () => {
+    leaveModes();
+    setLightningOn(!lightningOn);
+    setSelectedId(undefined);
+    setSheet(lightningOn ? "peek" : "half");
+    bodyRef.current?.scrollTo(0, 0);
+    mapRef.current?.home(padding(lightningOn ? "peek" : "half"));
+  };
+  const toggleRadios = () => {
+    leaveModes();
+    setRadiosOn(!radiosOn);
     setFilmKind(undefined);
     setSelectedId(undefined);
     setSheet(radiosOn ? "peek" : "half");
@@ -304,9 +339,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const toggleFilm = (kind: FilmKind) => {
     setFilmKind(filmKind === kind ? undefined : kind);
     if (filmKind === kind) return;
-    setRadiosOn(false);
-    setCameraFilter(undefined);
-    leaveWhatIf();
+    // A chuva e as nuvens combinam com os raios: esses continuam.
+    if (!lightningOn) leaveModes();
     setSelectedId(undefined);
     setSheet("peek");
     // As nuvens ficam bonitas de longe; a chuva interessa em volta da cidade.
@@ -316,9 +350,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   };
 
   const chooseCameras = (next?: CameraFilter) => {
+    leaveModes();
     setCameraFilter(next);
-    setRadiosOn(false);
-    leaveWhatIf();
     setOpenCamera(undefined);
     setSelectedId(undefined);
     setFilmKind(undefined);
@@ -336,9 +369,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
   const city = readStored<City>("city") ?? defaultCity();
   const toggleWhatIf = () => {
-    leaveWhatIf();
+    leaveModes();
     setWhatIf(!whatIf);
-    setRadiosOn(false);
     setSelectedId(undefined);
     setFilmKind(undefined);
     setSheet(whatIf ? "peek" : "half");
@@ -371,9 +403,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     const key = `${roundCoordinate(city.latitude)},${roundCoordinate(city.longitude)}`;
     const forecast = readStored<Array<[string, Forecast]>>("forecasts")?.find(([other]) => other === key)?.[1];
     setFilter("all");
-    setRadiosOn(false);
-    setCameraFilter(undefined);
-    leaveWhatIf();
+    leaveModes();
     setFilmKind(undefined);
     setSelectedId(undefined);
     setLayersOpen(false);
@@ -413,6 +443,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     />
   );
 
+  const plain = !cameraFilter && !whatIf && !radiosOn && !lightningOn;
   const pending = !data || (!data.updatedAt && events.length === 0);
   const failing = data ? Object.values(data.sources).some((source) => !source.ok) : false;
 
@@ -429,17 +460,17 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
       <div className="world-top">
         <div className="chips" role="group" aria-label="Tipo de evento">
-          {rippling && !whatIf && !cameraFilter && !radiosOn && (
+          {rippling && plain && (
             <button type="button" className="wave-chip" onClick={() => pick(rippling.id)}>
               Terremoto atravessando a Terra agora
             </button>
           )}
-          {events.length > 0 && !cameraFilter && !whatIf && !radiosOn && (
+          {events.length > 0 && plain && (
             <button type="button" className="today-chip" onClick={startTour}>
               A Terra hoje
             </button>
           )}
-          {!whatIf && !radiosOn && (
+          {(plain || cameraFilter) && (
             <button type="button" className="film-chip" aria-pressed={cameraFilter !== undefined} onClick={() => chooseCameras(cameraFilter ? undefined : "all")}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 13 17H4.5A1.5 1.5 0 0 1 3 15.5zM14.5 11l6-3v8l-6-3z" />
@@ -453,7 +484,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
                 {label}
               </button>
             ))}
-          {!cameraFilter && !whatIf && (
+          {(plain || radiosOn) && (
             <button type="button" className="film-chip" aria-pressed={radiosOn} onClick={toggleRadios}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 10h16v10H4zM7 10L17 4M8 15h.1M13 14h4M13 17h4" />
@@ -461,14 +492,24 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               Rádios
             </button>
           )}
-          {!cameraFilter && !radiosOn && (
-            <>
+          {(plain || lightningOn) && (
+            <button type="button" className="film-chip" aria-pressed={lightningOn} onClick={toggleLightning}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M13 3L5 14h6l-1 7 8-11h-6z" />
+              </svg>
+              Raios
+            </button>
+          )}
+          {(plain || whatIf) && (
               <button type="button" className="film-chip" aria-pressed={whatIf} onClick={toggleWhatIf}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 21s-6-5.5-6-10.5a6 6 0 0 1 12 0C18 15.5 12 21 12 21zM12 8v3M12 13.5v.1" />
                 </svg>
                 E se fosse aqui?
               </button>
+          )}
+          {(plain || whatIf || lightningOn) && (
+            <>
               <button type="button" className="film-chip" aria-pressed={filmKind === "radar"} onClick={() => toggleFilm("radar")}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M7 15a4.5 4.5 0 0 1 .5-9A5.5 5.5 0 0 1 18 8a3.5 3.5 0 0 1 0 7M8 18l-1 3M12.5 15l-1.5 6M17 18l-1 3" />
@@ -481,7 +522,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
                 </svg>
                 Satélite
               </button>
-              {!whatIf && FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
+              {plain && FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
                 <button
                   key={option}
                   type="button"
@@ -581,6 +622,10 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             <div className="sheet-header">
               <h1>E se fosse aqui?</h1>
             </div>
+          ) : lightningOn ? (
+            <div className="sheet-header">
+              <h1>Raios agora</h1>
+            </div>
           ) : radiosOn ? (
             <div className="sheet-header">
               <h1>Rádios do mundo</h1>
@@ -624,6 +669,15 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             ) : (
               <ShapeList shapes={shapes} failed={shapesFailed} city={city} onPick={placeShape} />
             )
+          ) : lightningOn ? (
+            <LightningPanel
+              data={lightning}
+              failed={lightningFailed}
+              city={city}
+              onPaint={paintBolts}
+              onStrike={strikeBolts}
+              onVisitCity={() => mapRef.current?.flyToPlace(city.longitude, city.latitude, padding("half"), 5.4)}
+            />
           ) : radiosOn ? (
             <RadioList stations={radios} failed={radiosFailed} city={city} onPick={visitRadio} />
           ) : selectedId === STATION_ID ? (
@@ -674,7 +728,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               </ul>
             </>
           )}
-          {whatIf || radiosOn || beside ? null : cameras ? (
+          {whatIf || radiosOn || lightningOn || beside ? null : cameras ? (
             !camera && (
               <>
                 <p className="note">Câmeras que os próprios donos deixam abertas para todos. Se uma sair do ar, tente mais tarde.</p>

@@ -29,6 +29,7 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `GET /api/world/satellite` | Horários das fotos de satélite das últimas 5 horas |
 | `GET /api/cameras/top?group` | Câmeras mais vistas da Windy em um filtro: `all`, `sun` (sol perto do horizonte), `BR`, `beach`, `city` ou `nature` |
 | `GET /api/cameras/near?lat&lon` | Câmeras da Windy até 100 km de um ponto |
+| `GET /api/lightning?since` | Raios dos últimos 15 minutos nas Américas; só baixa do satélite enquanto alguém está olhando |
 | `GET /api/radios` | Rádios do mundo com lugar e endereço do som, poucas por região; o catálogo é refeito uma vez por dia |
 | `GET /api/cameras?tiles` | Câmeras do catálogo da Windy em blocos do mapa |
 | `GET /api/world/passes?lat&lon` | Próximas passagens visíveis da Estação Espacial em um lugar |

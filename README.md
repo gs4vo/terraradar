@@ -65,6 +65,7 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Qualidade do ar | Copernicus (CAMS), pelo Open-Meteo |
 | Fotos de satélite | [NASA GIBS](https://www.earthdata.nasa.gov/gibs): GOES-19 e NOAA-21 |
 | Câmeras ao vivo | Canais do YouTube que deixam mostrar o vídeo em outros sites, listados em `apps/frontend/src/lib/cameras.json` (`npm run cameras` confere quais estão no ar) |
+| Raios | [NOAA](https://registry.opendata.aws/noaa-goes/): satélite GOES-19 |
 | Rádios do mundo | [Radio Browser](https://www.radio-browser.info/) (domínio público) |
 | Câmeras do mundo inteiro | [Windy Webcams](https://api.windy.com/webcams): a chave grátis já vem no código; `WINDY_API_KEY` troca por outra |
 | Radar de chuva | [RainViewer](https://www.rainviewer.com/): gratuito para sites pequenos e sem fins comerciais, com crédito |

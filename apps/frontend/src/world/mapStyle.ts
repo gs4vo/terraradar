@@ -54,6 +54,8 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
       selected: geojson(EMPTY),
       waves: geojson(EMPTY),
       radios: geojson(EMPTY),
+      bolts: geojson(EMPTY),
+      strikes: geojson(EMPTY),
       shape: geojson(EMPTY)
     },
     layers: [
@@ -321,6 +323,31 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
           "circle-stroke-color": "#ffd257",
           "circle-stroke-width": 3
         }
+      },
+      {
+        id: "bolts",
+        type: "circle",
+        source: "bolts",
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 1.6, 4, 3, 8, 6],
+          "circle-color": ["interpolate", ["linear"], ["get", "age"], 0, "#ffe34d", 4, "#ff9d1f", 15, "#c8321f"],
+          "circle-opacity": ["interpolate", ["linear"], ["get", "age"], 0, 1, 15, 0.35],
+          "circle-stroke-color": "#4a1d00",
+          "circle-stroke-opacity": 0.45,
+          "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, 0, 4, 0.8]
+        }
+      },
+      {
+        id: "strike-glow",
+        type: "circle",
+        source: "strikes",
+        paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 9, 6, 26], "circle-color": "#fff3a0", "circle-blur": 0.9 }
+      },
+      {
+        id: "strike",
+        type: "circle",
+        source: "strikes",
+        paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 2.6, 6, 6], "circle-color": "#fff", "circle-stroke-color": "#ffb300", "circle-stroke-width": 1.5 }
       },
       {
         id: "radios",

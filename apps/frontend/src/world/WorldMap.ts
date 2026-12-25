@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Point } from "geojson";
 import { prefersReducedMotion } from "../lib/math";
 import { Camera } from "../lib/cameras";
+import { Bolt } from "../lib/lightning";
 import { RadioStation } from "../lib/radios";
 import { Film } from "../lib/film";
 import { DisasterShape, moveOutline } from "../lib/shapes";
@@ -68,6 +69,12 @@ const point = (event: WorldEvent, properties: Record<string, unknown>): Feature 
   geometry: { type: "Point", coordinates: [event.longitude, event.latitude] }
 });
 
+const STRIKE = 450;
+const boltPoint = ({ longitude, latitude }: Bolt, properties: Record<string, unknown>): Feature => ({
+  type: "Feature",
+  properties,
+  geometry: { type: "Point", coordinates: [longitude, latitude] }
+});
 const cameraPoint = ({ id, title, live, longitude, latitude }: Camera): Feature => ({
   type: "Feature",
   properties: { id, kind: live ? "camera" : "webcam", label: title, importance: live ? 2 : 1 },
@@ -97,6 +104,8 @@ export class WorldMap {
   private camera?: Camera;
   private radios?: RadioStation[];
   private playing?: string;
+  private lightning = false;
+  private strikeTimer?: number;
   private visible: Record<LayerId, boolean> = { night: true, aurora: true, station: true, plates: false, tracks: true };
   private platesLoaded = false;
 
@@ -154,6 +163,7 @@ export class WorldMap {
   destroy(): void {
     clearInterval(this.nightTimer);
     clearInterval(this.stationTimer);
+    clearTimeout(this.strikeTimer);
     this.map.remove();
   }
 
@@ -177,7 +187,7 @@ export class WorldMap {
       this.platesLoaded = true;
       this.source("plates")?.setData("/plates.json");
     }
-    const shown = visible && !(layer === "night" && this.film?.below === "states") && !((layer === "station" || layer === "aurora") && (this.rippling || this.shape || this.radios));
+    const shown = visible && !(layer === "night" && this.film?.below === "states") && !((layer === "station" || layer === "aurora") && (this.rippling || this.shape || this.radios || this.lightning));
     LAYERS[layer].forEach((id) => this.map.getLayer(id) && this.map.setLayoutProperty(id, "visibility", shown ? "visible" : "none"));
   }
 
@@ -204,6 +214,36 @@ export class WorldMap {
     this.setLayer("station", this.visible.station);
     this.setLayer("aurora", this.visible.aurora);
     this.paint();
+  }
+
+  /** Os raios dos últimos minutos. Sem nada, some com eles. */
+  setBolts(bolts?: Bolt[], now = 0): void {
+    if (!this.ready) return;
+    this.source("bolts")?.setData(collection((bolts ?? []).map((bolt) => boltPoint(bolt, { age: (now - bolt.time) / 60_000 }))));
+    if (!bolts) this.source("strikes")?.setData(EMPTY);
+    if (this.lightning === Boolean(bolts)) return;
+    this.lightning = Boolean(bolts);
+    this.setLayer("station", this.visible.station);
+    this.setLayer("aurora", this.visible.aurora);
+  }
+
+  /** Pisca os raios que acabaram de cair. Devolve o quão perto do meio da tela caiu o mais central, de 0 (fora) a 1. */
+  strike(bolts: Bolt[]): number {
+    if (!this.ready || bolts.length === 0) return 0;
+    this.source("strikes")?.setData(collection(bolts.map((bolt) => boltPoint(bolt, {}))));
+    clearTimeout(this.strikeTimer);
+    this.strikeTimer = window.setTimeout(() => this.source("strikes")?.setData(EMPTY), STRIKE);
+    // Com o globo inteiro na tela há raio o tempo todo: o trovão fica para quando se chega perto.
+    if (this.map.getZoom() < 3.5) return 0;
+    const { clientWidth, clientHeight } = this.map.getContainer();
+    const reach = Math.hypot(clientWidth, clientHeight) / 2;
+    return Math.max(
+      ...bolts.map(({ longitude, latitude }) => {
+        const { x, y } = this.map.project([longitude, latitude]);
+        if (x < 0 || y < 0 || x > clientWidth || y > clientHeight) return 0;
+        return 1 - Math.hypot(x - clientWidth / 2, y - clientHeight / 2) / reach;
+      })
+    );
   }
 
   private paintRadios(): void {

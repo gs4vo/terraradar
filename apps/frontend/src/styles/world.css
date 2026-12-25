@@ -618,6 +618,18 @@
 .nearby .pill {
   margin-top: 10px;
 }
+.lightning p {
+  margin-top: 8px;
+  line-height: 1.45;
+}
+.lightning .lightning-near {
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.lightning .buttons {
+  margin: 14px 0;
+}
 .countdown {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

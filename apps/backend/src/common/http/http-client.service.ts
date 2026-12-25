@@ -15,6 +15,10 @@ export class HttpClientService {
     return this.request(url, (response) => response.text(), options);
   }
 
+  getBuffer(url: string, options?: RequestOptions): Promise<ArrayBuffer> {
+    return this.request(url, (response) => response.arrayBuffer(), options);
+  }
+
   private async request<T>(url: string, read: (response: Response) => Promise<T>, options: RequestOptions = {}): Promise<T> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
