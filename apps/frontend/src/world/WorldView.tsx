@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchCameras, fetchPasses, fetchShapes, fetchSky, fetchTopCameras, fetchWorld, roundCoordinate } from "../lib/api";
 import { bestFirst, Camera, CameraFilter, CAMERA_FILTERS, CAMERAS, join, matches, STATION_CAMERA, surprise, WINDY_GROUPS } from "../lib/cameras";
 import { defaultCity } from "../lib/cities";
+import { hasPlace } from "../lib/nearby";
 import { fetchRadar } from "../lib/radar";
 import { fetchSatellite } from "../lib/satellite";
 import { areaKm2, coverSentence, DisasterShape, moveOutline, sizeSentence } from "../lib/shapes";
@@ -18,6 +19,7 @@ import { CameraDetail, CameraList, WindyCredit } from "./Cameras";
 import { EventBadge } from "./EventBadge";
 import { EventDetail } from "./EventDetail";
 import { FilmBar, FilmKind } from "./FilmBar";
+import { NearbyCameras } from "./NearbyCameras";
 import { HALF_FRACTION, isWide, PANEL_WIDTH, PEEK_HEIGHT, SheetState } from "./panel";
 import { QuakeWaves } from "./QuakeWaves";
 import { Sheet } from "./Sheet";
@@ -145,7 +147,10 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     return join(chosen, [...top, ...near]);
   }, [cameraFilter, tiles, windy, topCameras, now]);
   const [openCamera, setOpenCamera] = useState<Camera>();
-  const camera = cameras && openCamera;
+  // Uma câmera aberta de dentro de um evento vale enquanto ele estiver escolhido.
+  const [besideEvent, setBesideEvent] = useState<{ camera: Camera; eventId: string }>();
+  const beside = !cameras && besideEvent?.eventId === selectedId ? besideEvent?.camera : undefined;
+  const camera = cameras ? openCamera : beside;
 
   const camerasRef = useRef(cameras);
   useEffect(() => {
@@ -153,6 +158,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   }, [cameras]);
   const pick = useCallback((id: string) => {
     setTour(undefined);
+    setBesideEvent(undefined);
     const chosen = camerasRef.current?.find((camera) => camera.id === id);
     // O vídeo da Estação Espacial fica na ficha dela, junto com a posição ao vivo.
     setOpenCamera(chosen?.id === STATION_CAMERA ? undefined : chosen);
@@ -194,8 +200,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     map?.setCameras(cameras?.filter(({ id }) => id !== STATION_CAMERA), camera);
   }, [cameras, camera]);
   useEffect(() => {
-    if (openCamera) mapRef.current?.flyToCamera(openCamera, padding("half"));
-  }, [openCamera]);
+    if (camera) mapRef.current?.flyToCamera(camera, padding("half"));
+  }, [camera]);
   useEffect(() => {
     if (sky) mapRef.current?.setSky(sky);
   }, [sky]);
@@ -531,13 +537,32 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
           ) : selectedId === STATION_ID ? (
             <StationDetail points={sky?.station ?? []} backLabel={cameras && "Todas as câmeras"} onBack={() => setSelectedId(undefined)} />
           ) : camera ? (
-            <CameraDetail camera={camera} now={now} onBack={() => setOpenCamera(undefined)} />
+            <CameraDetail
+              camera={camera}
+              now={now}
+              backLabel={beside && "Voltar ao evento"}
+              onBack={() => {
+                setOpenCamera(undefined);
+                setBesideEvent(undefined);
+                if (beside && selected) mapRef.current?.flyTo(selected, padding("half"));
+              }}
+            />
           ) : cameras ? (
             <CameraList cameras={bestFirst(cameras, now)} now={now} onPick={pick} />
           ) : selected ? (
             <EventDetail event={selected} all={events} now={now} onBack={() => setSelectedId(undefined)}>
               {selectedId && makesWaves(selected) && (
                 <QuakeWaves key={selected.id} quake={selected} city={city} onMinute={showWaves} />
+              )}
+              {selectedId && hasPlace(selected) && (
+                <NearbyCameras
+                  key={`cameras-${selected.id}`}
+                  event={selected}
+                  onPick={(chosen) => {
+                    setBesideEvent({ camera: chosen, eventId: selected.id });
+                    bodyRef.current?.scrollTo(0, 0);
+                  }}
+                />
               )}
             </EventDetail>
           ) : (

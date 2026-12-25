@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clustersUrl, parseTiles, sunIsLow, toCameras, topUrls } from "./windy";
+import { clustersUrl, nearUrls, parseTiles, sunIsLow, toCameras, topUrls } from "./windy";
 
 test("lê os blocos do mapa e recusa o que não presta", () => {
   assert.deepEqual(parseTiles("4/5/8,4/6/8,4/5/8"), [{ z: 4, x: 5, y: 8 }, { z: 4, x: 6, y: 8 }]);
@@ -70,4 +70,9 @@ test("sabe onde o sol está perto do horizonte", () => {
   assert.equal(sunIsLow(saoPaulo, Date.parse("2026-12-24T15:00:00Z")), false);
   assert.equal(sunIsLow(saoPaulo, Date.parse("2026-12-25T03:00:00Z")), false);
   assert.ok(topUrls("sun")!.length > topUrls("all")!.length);
+});
+
+test("procura em volta de um ponto, com o lugar arredondado", () => {
+  const near = nearUrls(-23.5505, -46.6333).map((url) => new URL(url).searchParams.get("nearby"));
+  assert.deepEqual(near, ["-23.6,-46.6,20", "-23.6,-46.6,100"]);
 });

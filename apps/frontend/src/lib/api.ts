@@ -1,5 +1,6 @@
 import { Camera } from "./cameras";
 import { DisasterShape } from "./shapes";
+import { Place } from "./sphere";
 import { AlertsResponse, City, Forecast, SkySnapshot, StationPass, WorldSnapshot } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
@@ -63,6 +64,11 @@ export const fetchSatelliteFrames = (signal?: AbortSignal) => get<Array<{ time: 
 /** Câmeras do mundo inteiro na área do mapa, em blocos z/x/y. Sem a chave da Windy no servidor, vem vazio. */
 export const fetchCameras = async (tiles: string, signal?: AbortSignal): Promise<Camera[]> => {
   const { cameras } = await get<{ cameras: Array<Omit<Camera, "credit">> }>("/cameras", { tiles }, signal);
+  return cameras.map((camera) => ({ ...camera, credit: "Windy" }));
+};
+
+export const fetchCamerasNear = async ({ latitude, longitude }: Place, signal?: AbortSignal): Promise<Camera[]> => {
+  const { cameras } = await get<{ cameras: Array<Omit<Camera, "credit">> }>("/cameras/near", { lat: roundCoordinate(latitude), lon: roundCoordinate(longitude) }, signal);
   return cameras.map((camera) => ({ ...camera, credit: "Windy" }));
 };
 

@@ -64,6 +64,10 @@ export function topUrls(group: string): string[] | null {
   return Object.hasOwn(TOP, group) ? TOP[group]!.map(topUrl) : null;
 }
 
+/** Câmeras em volta de um ponto. O raio menor garante as mais próximas onde há centenas delas. */
+export const nearUrls = (latitude: number, longitude: number): string[] =>
+  [20, 100].map((km) => topUrl({ nearby: `${latitude.toFixed(1)},${longitude.toFixed(1)},${km}`, offset: "0" }));
+
 const RAD = Math.PI / 180;
 
 /**

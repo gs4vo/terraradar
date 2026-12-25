@@ -34,7 +34,7 @@ export class CamerasService {
   }
 
   /** O endereço é o nome no cache: filtros diferentes aproveitam as mesmas páginas. */
-  async top(urls: string[]): Promise<WorldCamera[]> {
+  async fromPages(urls: string[]): Promise<WorldCamera[]> {
     return this.collect(urls.map((url) => [url, url]));
   }
 

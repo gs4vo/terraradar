@@ -4,7 +4,7 @@ import { BackButton } from "./BackButton";
 import { CameraPlayer } from "./CameraPlayer";
 import { CAMERA } from "./WorldMap";
 
-function CameraBadge() {
+export function CameraBadge() {
   return (
     <span className="badge" style={{ background: CAMERA.color }} aria-hidden="true">
       <svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: CAMERA.symbol }} />
@@ -40,13 +40,14 @@ const SUN = { rising: "O sol está nascendo lá", setting: "O sol está se pondo
 interface DetailProps {
   camera: Camera;
   now: number;
+  backLabel?: string;
   onBack: () => void;
 }
 
-export function CameraDetail({ camera, now, onBack }: DetailProps) {
+export function CameraDetail({ camera, now, backLabel = "Todas as câmeras", onBack }: DetailProps) {
   return (
     <div className="event-detail camera-detail">
-      <BackButton onBack={onBack} label="Todas as câmeras" />
+      <BackButton onBack={onBack} label={backLabel} />
       <CameraPlayer key={camera.id} camera={camera} />
       <h2>{camera.title}</h2>
       <p>{camera.place}</p>

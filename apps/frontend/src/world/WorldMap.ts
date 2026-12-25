@@ -67,6 +67,12 @@ const point = (event: WorldEvent, properties: Record<string, unknown>): Feature 
   geometry: { type: "Point", coordinates: [event.longitude, event.latitude] }
 });
 
+const cameraPoint = ({ id, title, live, longitude, latitude }: Camera): Feature => ({
+  type: "Feature",
+  properties: { id, kind: live ? "camera" : "webcam", label: title, importance: live ? 2 : 1 },
+  geometry: { type: "Point", coordinates: [longitude, latitude] }
+});
+
 /** O mapa aumenta o globo perto dos polos com o mesmo zoom: isto desconta o aumento. */
 const polarZoom = (latitude: number) => Math.log2(Math.max(0.1, Math.cos((latitude * Math.PI) / 180)));
 
@@ -125,7 +131,8 @@ export class WorldMap {
     this.map.on("click", (event) => {
       handlers.onTap();
       const id = this.hit(event.point.x, event.point.y);
-      if (id) handlers.onPick(id);
+      // A câmera aberta de dentro de um evento já está na ficha.
+      if (id && (this.cameras || id !== this.camera?.id)) handlers.onPick(id);
     });
     this.map.on("moveend", () => handlers.onMove(this.tiles()));
     this.map.on("mousemove", (event) => {
@@ -177,7 +184,7 @@ export class WorldMap {
     this.paint();
   }
 
-  /** Com uma lista, o mapa mostra câmeras no lugar dos eventos. */
+  /** Com uma lista, o mapa mostra câmeras no lugar dos eventos. Só com a escolhida, ela se junta a eles. */
   setCameras(cameras?: Camera[], selected?: Camera): void {
     this.cameras = cameras;
     this.camera = selected;
@@ -445,6 +452,8 @@ export class WorldMap {
         recent: now - Date.parse(event.time) < DAY
       })
     );
+    // Uma câmera aberta a partir de um evento aparece junto com ele.
+    if (this.camera) features.push(cameraPoint(this.camera));
     this.source("events")?.setData(collection(features));
     this.source("alerts")?.setData(
       collection(
@@ -481,17 +490,10 @@ export class WorldMap {
   }
 
   private paintCameras(cameras: Camera[]): void {
-    const at = ({ longitude, latitude }: Camera, properties: Record<string, unknown>): Feature => ({
-      type: "Feature",
-      properties,
-      geometry: { type: "Point", coordinates: [longitude, latitude] }
-    });
-    this.source("events")?.setData(
-      collection(cameras.map((camera) => at(camera, { id: camera.id, kind: camera.live ? "camera" : "webcam", label: camera.title, importance: camera.live ? 2 : 1 })))
-    );
+    this.source("events")?.setData(collection(cameras.map(cameraPoint)));
     this.source("alerts")?.setData(EMPTY);
     this.source("tracks")?.setData(EMPTY);
-    this.source("selected")?.setData(this.camera ? collection([at(this.camera, { magnitude: 5.5 })]) : EMPTY);
+    this.source("selected")?.setData(this.camera ? collection([{ ...cameraPoint(this.camera), properties: { magnitude: 5.5 } }]) : EMPTY);
   }
 
   private paintSky(): void {

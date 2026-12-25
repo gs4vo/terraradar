@@ -568,6 +568,17 @@
 .quake-waves .pill {
   margin: 10px 0 6px;
 }
+.nearby {
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.nearby h3 {
+  font-size: 18px;
+}
+.nearby .pill {
+  margin-top: 10px;
+}
 .countdown {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
