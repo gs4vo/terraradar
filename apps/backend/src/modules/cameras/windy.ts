@@ -53,13 +53,30 @@ const TOP: Record<string, Array<Record<string, string>>> = {
   nature: each("categories", ["mountain", "forest", "lake", "landscape"])
 };
 
-/** Os pedidos das câmeras mais vistas de um filtro; nulo se o filtro não existe. */
+const topUrl = (params: Record<string, string>) => {
+  const query = { ...params, limit: String(PAGE), sortKey: "popularity", sortDirection: "desc", lang: "pt", include: INCLUDE };
+  return `${API}/webcams?${new URLSearchParams(query)}`;
+};
+
+/** Os pedidos das câmeras mais vistas de um filtro; nulo se o filtro não existe. "sun" junta todos os filtros. */
 export function topUrls(group: string): string[] | null {
-  if (!Object.hasOwn(TOP, group)) return null;
-  return TOP[group]!.map((params) => {
-    const query = { ...params, limit: String(PAGE), sortKey: "popularity", sortDirection: "desc", lang: "pt", include: INCLUDE };
-    return `${API}/webcams?${new URLSearchParams(query)}`;
-  });
+  if (group === "sun") return Object.values(TOP).flat().map(topUrl);
+  return Object.hasOwn(TOP, group) ? TOP[group]!.map(topUrl) : null;
+}
+
+const RAD = Math.PI / 180;
+
+/**
+ * O sol está perto do horizonte? Conta aproximada, com folga: quem decide a hora certa de
+ * mostrar é o app, que refaz a conta a cada minuto.
+ */
+export function sunIsLow({ latitude, longitude }: { latitude: number; longitude: number }, at: number): boolean {
+  const date = new Date(at);
+  const day = (at - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86_400_000;
+  const tilt = -23.44 * Math.cos(((day + 10) / 365.25) * 2 * Math.PI) * RAD;
+  const turn = (((at / 3_600_000) % 24) - 12) * 15 * RAD + longitude * RAD;
+  const height = Math.asin(Math.sin(latitude * RAD) * Math.sin(tilt) + Math.cos(latitude * RAD) * Math.cos(tilt) * Math.cos(turn)) / RAD;
+  return Math.abs(height) < 13;
 }
 
 type Fields = Record<string, unknown>;

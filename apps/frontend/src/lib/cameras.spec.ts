@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isNight } from "../world/night";
+import { isNight, sunEvent } from "../world/night";
 import { bestFirst, CAMERA_FILTERS, CAMERAS, matches, surprise } from "./cameras";
 
 const NOON = Date.parse("2026-12-24T15:00:00Z");
@@ -13,7 +13,8 @@ test("a seleção de câmeras está completa e sem repetição", () => {
     assert.ok(camera.title && camera.place && camera.credit, camera.id);
     assert.match(camera.player, /embed\/([\w-]{11}\?|live_stream\?channel=UC[\w-]{22}&)/, camera.id);
   }
-  for (const [filter] of CAMERA_FILTERS) assert.ok(CAMERAS.some((camera) => matches(camera, filter)), filter);
+  // O filtro do sol depende da hora.
+  for (const [filter] of CAMERA_FILTERS) assert.ok(filter === "sun" || CAMERAS.some((camera) => matches(camera, filter, NOON)), filter);
 });
 
 test("a câmera surpresa nunca repete a atual", () => {
@@ -34,4 +35,13 @@ test("sabe onde é noite", () => {
   assert.equal(isNight(-23.5, -46.6, NOON), false);
   assert.equal(isNight(35.7, 139.7, NOON), true);
   assert.equal(isNight(69.6, 18.9, NOON), true);
+});
+
+test("sabe onde o sol está nascendo ou se pondo", () => {
+  // Em São Paulo, no fim de dezembro: nasce perto de 5h20 e se põe perto de 18h55.
+  assert.equal(sunEvent(-23.55, -46.63, Date.parse("2026-12-24T08:20:00Z")), "rising");
+  assert.equal(sunEvent(-23.55, -46.63, Date.parse("2026-12-24T21:55:00Z")), "setting");
+  assert.equal(sunEvent(-23.55, -46.63, NOON), undefined);
+  // Em Tromsø o sol não nasce em dezembro, por mais perto que chegue do horizonte.
+  for (let hour = 0; hour < 24; hour++) assert.equal(sunEvent(69.65, 18.96, NOON + hour * 3_600_000), undefined);
 });

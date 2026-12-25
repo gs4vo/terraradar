@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, Get, Header, Query } from "@nestjs/common";
 import { CamerasService } from "./cameras.service";
-import { parseTiles, topUrls } from "./windy";
+import { parseTiles, sunIsLow, topUrls } from "./windy";
 
 @Controller("cameras")
 export class CamerasController {
@@ -19,6 +19,8 @@ export class CamerasController {
   async top(@Query("group") group = "") {
     const urls = topUrls(String(group));
     if (!urls) throw new BadRequestException("Esse grupo de câmeras não existe.");
-    return { enabled: this.cameras.enabled, cameras: await this.cameras.top(String(group), urls) };
+    const cameras = await this.cameras.top(urls);
+    const now = Date.now();
+    return { enabled: this.cameras.enabled, cameras: group === "sun" ? cameras.filter((camera) => sunIsLow(camera, now)) : cameras };
   }
 }

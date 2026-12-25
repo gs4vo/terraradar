@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clustersUrl, parseTiles, toCameras, topUrls } from "./windy";
+import { clustersUrl, parseTiles, sunIsLow, toCameras, topUrls } from "./windy";
 
 test("lê os blocos do mapa e recusa o que não presta", () => {
   assert.deepEqual(parseTiles("4/5/8,4/6/8,4/5/8"), [{ z: 4, x: 5, y: 8 }, { z: 4, x: 6, y: 8 }]);
@@ -61,4 +61,13 @@ test("lê a lista em páginas e o assunto da câmera", () => {
   });
   const cameras = toCameras({ total: 4, webcams: [webcam(1, "coast", "beach"), webcam(2, "landscape", "city"), webcam(3, "mountain"), webcam(4, "traffic")] });
   assert.deepEqual(cameras.map(({ kind }) => kind), ["beach", "city", "nature", undefined]);
+});
+
+test("sabe onde o sol está perto do horizonte", () => {
+  // Em São Paulo, no fim de dezembro, o sol se põe perto de 18h55 (21h55 UTC).
+  const saoPaulo = { latitude: -23.55, longitude: -46.63 };
+  assert.equal(sunIsLow(saoPaulo, Date.parse("2026-12-24T21:55:00Z")), true);
+  assert.equal(sunIsLow(saoPaulo, Date.parse("2026-12-24T15:00:00Z")), false);
+  assert.equal(sunIsLow(saoPaulo, Date.parse("2026-12-25T03:00:00Z")), false);
+  assert.ok(topUrls("sun")!.length > topUrls("all")!.length);
 });

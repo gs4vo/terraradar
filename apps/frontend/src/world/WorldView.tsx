@@ -133,14 +133,17 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     queryKey: ["topCameras", cameraFilter],
     queryFn: ({ signal }) => fetchTopCameras(cameraFilter!, signal),
     staleTime: 10 * MINUTE,
+    // O sol anda: o que valia há dez minutos já mudou.
+    refetchInterval: cameraFilter === "sun" ? 10 * MINUTE : false,
     enabled: cameraFilter !== undefined && WINDY_GROUPS.includes(cameraFilter) && !hidden
   });
   const cameras = useMemo(() => {
     if (!cameraFilter) return undefined;
-    const chosen = CAMERAS.filter((camera) => matches(camera, cameraFilter));
-    const near = tiles === "" ? [] : (windy ?? []).filter((camera) => matches(camera, cameraFilter));
-    return join(chosen, [...(topCameras ?? []), ...near]);
-  }, [cameraFilter, tiles, windy, topCameras]);
+    const chosen = CAMERAS.filter((camera) => matches(camera, cameraFilter, now));
+    const near = tiles === "" ? [] : (windy ?? []).filter((camera) => matches(camera, cameraFilter, now));
+    const top = (topCameras ?? []).filter((camera) => cameraFilter !== "sun" || matches(camera, "sun", now));
+    return join(chosen, [...top, ...near]);
+  }, [cameraFilter, tiles, windy, topCameras, now]);
   const [openCamera, setOpenCamera] = useState<Camera>();
   const camera = cameras && openCamera;
 
@@ -260,7 +263,9 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     mapRef.current?.flyToPlace(-52, -15, padding("half"), 2.6);
   };
   const surpriseMe = () => {
-    const next = surprise(CAMERAS.filter((option) => matches(option, cameraFilter ?? "all")), now, selectedId === STATION_ID ? STATION_CAMERA : camera?.id);
+    // Com o sol, o sorteio inclui as de foto: nossas câmeras de vídeo podem não ter nenhuma nessa hora.
+    const options = cameraFilter === "sun" ? cameras! : CAMERAS.filter((option) => matches(option, cameraFilter ?? "all", now));
+    const next = surprise(options, now, selectedId === STATION_ID ? STATION_CAMERA : camera?.id);
     if (next) pick(next.id);
   };
 

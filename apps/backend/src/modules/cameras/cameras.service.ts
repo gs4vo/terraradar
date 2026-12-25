@@ -33,8 +33,9 @@ export class CamerasService {
     return this.collect(tiles.map((tile) => [`${tile.z}/${tile.x}/${tile.y}`, clustersUrl(tile)]));
   }
 
-  top(group: string, urls: string[]): Promise<WorldCamera[]> {
-    return this.collect(urls.map((url, index) => [`top/${group}/${index}`, url]));
+  /** O endereço é o nome no cache: filtros diferentes aproveitam as mesmas páginas. */
+  async top(urls: string[]): Promise<WorldCamera[]> {
+    return this.collect(urls.map((url) => [url, url]));
   }
 
   /** Junta vários pedidos sem repetir câmera. Se um falhar, os outros continuam valendo. */

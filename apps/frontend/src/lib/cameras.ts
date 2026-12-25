@@ -1,4 +1,4 @@
-import { isNight } from "../world/night";
+import { isNight, sunEvent } from "../world/night";
 import list from "./cameras.json";
 
 export type CameraKind = "city" | "beach" | "nature" | "animals" | "volcano" | "aurora" | "space";
@@ -20,10 +20,11 @@ export interface Camera {
   updatedAt?: string;
 }
 
-export type CameraFilter = "all" | "BR" | CameraKind;
+export type CameraFilter = "all" | "sun" | "BR" | CameraKind;
 
 export const CAMERA_FILTERS: Array<[CameraFilter, string]> = [
   ["all", "Todas"],
+  ["sun", "Sol nascendo ou se pondo"],
   ["BR", "Brasil"],
   ["beach", "Praias"],
   ["animals", "Bichos"],
@@ -35,7 +36,7 @@ export const CAMERA_FILTERS: Array<[CameraFilter, string]> = [
 ];
 
 /** Os filtros que a Windy também sabe separar. */
-export const WINDY_GROUPS: CameraFilter[] = ["all", "BR", "beach", "city", "nature"];
+export const WINDY_GROUPS: CameraFilter[] = ["all", "sun", "BR", "beach", "city", "nature"];
 
 /** Esta não fica parada em um lugar: segue a Estação Espacial. */
 export const STATION_CAMERA = "iss";
@@ -59,8 +60,15 @@ export const CAMERAS: Camera[] = list.map(({ video, channel, kind, ...camera }) 
   url: video ? `https://www.youtube.com/watch?v=${video}` : `https://www.youtube.com/channel/${channel}/live`
 }));
 
-export const matches = (camera: Camera, filter: CameraFilter) =>
-  filter === "all" || (filter === "BR" ? camera.country === "BR" : camera.kind === filter);
+export function matches(camera: Camera, filter: CameraFilter, now: number): boolean {
+  if (filter === "all") return true;
+  if (filter === "BR") return camera.country === "BR";
+  return filter === "sun" ? sunNow(camera, now) !== undefined : camera.kind === filter;
+}
+
+/** O sol está nascendo ou se pondo na frente desta câmera? */
+export const sunNow = (camera: Camera, now: number) =>
+  camera.id === STATION_CAMERA ? undefined : sunEvent(camera.latitude, camera.longitude, now);
 
 /** A da estação dá a volta na Terra: o sol dela não é o do mapa. */
 export const looksDark = (camera: Camera, now: number) => camera.id !== STATION_CAMERA && isNight(camera.latitude, camera.longitude, now);

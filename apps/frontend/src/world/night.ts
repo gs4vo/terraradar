@@ -28,10 +28,23 @@ export function nightSide(at = Date.now()): Feature<Polygon> {
   return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } };
 }
 
-/** Já escureceu neste lugar? Conta até o fim do crepúsculo, com o sol 6 graus abaixo do horizonte. */
-export function isNight(latitude: number, longitude: number, at = Date.now()): boolean {
+/** Altura do sol em graus: negativa quando está abaixo do horizonte. */
+export function sunHeight(latitude: number, longitude: number, at = Date.now()): number {
   const { declination, noon } = sunAt(at);
-  const height =
-    Math.sin(latitude * RAD) * Math.sin(declination) + Math.cos(latitude * RAD) * Math.cos(declination) * Math.cos(longitude * RAD - noon);
-  return height < Math.sin(-6 * RAD);
+  return (
+    Math.asin(
+      Math.sin(latitude * RAD) * Math.sin(declination) + Math.cos(latitude * RAD) * Math.cos(declination) * Math.cos(longitude * RAD - noon)
+    ) / RAD
+  );
+}
+
+/** Já escureceu neste lugar? Conta até o fim do crepúsculo, com o sol 6 graus abaixo do horizonte. */
+export const isNight = (latitude: number, longitude: number, at = Date.now()) => sunHeight(latitude, longitude, at) < -6;
+
+/** O sol está cruzando o horizonte aqui? Perto dos polos, onde ele passa dias sem nascer ou se pôr, não vale. */
+export function sunEvent(latitude: number, longitude: number, at = Date.now()): "rising" | "setting" | undefined {
+  const height = sunHeight(latitude, longitude, at);
+  if (height < -5 || height > 5) return undefined;
+  if (Math.abs(Math.tan(latitude * RAD) * Math.tan(sunAt(at).declination)) >= 1) return undefined;
+  return sunHeight(latitude, longitude, at + 60_000) > height ? "rising" : "setting";
 }

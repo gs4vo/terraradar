@@ -1,4 +1,4 @@
-import { Camera, looksDark } from "../lib/cameras";
+import { Camera, looksDark, sunNow } from "../lib/cameras";
 import { ago } from "../lib/worldEvents";
 import { BackButton } from "./BackButton";
 import { CameraPlayer } from "./CameraPlayer";
@@ -13,6 +13,7 @@ function CameraBadge() {
 }
 
 export function CameraList({ cameras, now, onPick }: { cameras: Camera[]; now: number; onPick: (id: string) => void }) {
+  if (cameras.length === 0) return <p className="empty">Nenhuma câmera agora. Tente de novo daqui a pouco.</p>;
   return (
     <ul className="events">
       {cameras.map((camera) => (
@@ -24,7 +25,7 @@ export function CameraList({ cameras, now, onPick }: { cameras: Camera[]; now: n
               <small>{camera.place}</small>
               <small>
                 {camera.live ? "Ao vivo" : "Fotos ao longo do dia"}
-                {looksDark(camera, now) && (camera.kind === "aurora" ? ", e é noite lá" : ", mas é noite lá")}
+                {sunNow(camera, now) ? `. ${SUN[sunNow(camera, now)!]}` : looksDark(camera, now) && (camera.kind === "aurora" ? ", e é noite lá" : ", mas é noite lá")}
               </small>
             </span>
           </button>
@@ -33,6 +34,8 @@ export function CameraList({ cameras, now, onPick }: { cameras: Camera[]; now: n
     </ul>
   );
 }
+
+const SUN = { rising: "O sol está nascendo lá", setting: "O sol está se pondo lá" };
 
 interface DetailProps {
   camera: Camera;
@@ -47,6 +50,7 @@ export function CameraDetail({ camera, now, onBack }: DetailProps) {
       <CameraPlayer key={camera.id} camera={camera} />
       <h2>{camera.title}</h2>
       <p>{camera.place}</p>
+      {sunNow(camera, now) && <p>{SUN[sunNow(camera, now)!]} agora.</p>}
       {!camera.live && (
         <p>Esta câmera manda fotos em sequência, e não vídeo.{camera.updatedAt && ` Última foto ${ago(camera.updatedAt, now)}.`}</p>
       )}
