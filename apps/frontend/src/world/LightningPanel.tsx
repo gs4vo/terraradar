@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { around, Bolt, DELAY, HISTORY, Lightning } from "../lib/lightning";
 import { thunder, wakeThunder } from "../lib/thunder";
+import { Place } from "../lib/sphere";
 import { City } from "../lib/types";
 
 const TICK = 250;
@@ -9,6 +10,8 @@ const REPAINT = 4_000;
 const THUNDER_PAUSE = 1_500;
 const NEAR_KM = 100;
 const FAR_KM = 1000;
+/** Além disto, o mapa em volta da cidade ficaria vazio. */
+const AROUND_KM = 250;
 
 interface Props {
   data?: Lightning;
@@ -18,12 +21,12 @@ interface Props {
   onPaint: (bolts: Bolt[], now: number) => void;
   /** Os que acabaram de cair. Devolve se algum está na tela, de 0 a 1 pela distância do meio. */
   onStrike: (bolts: Bolt[]) => number;
-  onVisitCity: () => void;
+  onVisit: (place: Place, zoom: number) => void;
 }
 
 const when = (minutes: number) => (minutes < 1.5 ? "há cerca de 1 min" : `há ${Math.round(minutes)} min`);
 
-export function LightningPanel({ data, failed, city, onPaint, onStrike, onVisitCity }: Props) {
+export function LightningPanel({ data, failed, city, onPaint, onStrike, onVisit }: Props) {
   const [sound, setSound] = useState(false);
   const [now, setNow] = useState<number>();
   const dataRef = useRef(data);
@@ -82,9 +85,11 @@ export function LightningPanel({ data, failed, city, onPaint, onStrike, onVisitC
       {count > 0 && <p>{count === 1 ? "Foi 1 raio" : `Foram ${count.toLocaleString("pt-BR")} raios`} a até 150 km nos últimos 15 minutos.</p>}
       {nearest && nearest.km <= NEAR_KM && <p>Se você ouvir trovão, entre em um lugar fechado, mesmo sem chuva.</p>}
       <div className="buttons">
-        <button type="button" className="pill" onClick={onVisitCity}>
-          Ver em volta de {city.name}
-        </button>
+        {nearest && (
+          <button type="button" className="pill" onClick={() => (nearest.km <= AROUND_KM ? onVisit(city, 6) : onVisit(nearest.bolt, 5.4))}>
+            {nearest.km <= AROUND_KM ? `Ver em volta de ${city.name}` : "Ver os raios mais perto"}
+          </button>
+        )}
         <button
           type="button"
           className="pill quiet"

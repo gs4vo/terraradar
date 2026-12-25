@@ -18,6 +18,8 @@ export interface Camera {
   url: string;
   /** Hora da última foto, nas câmeras que não são vídeo. */
   updatedAt?: string;
+  /** Desenho no mapa, quando não é uma câmera. */
+  icon?: "tv";
 }
 
 export type CameraFilter = "all" | "sun" | "BR" | CameraKind;

@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "npm run test -w @world-monitor/backend && npm run test -w @world-monitor/frontend",
     "typecheck": "npm run typecheck -w @world-monitor/backend && npm run typecheck -w @world-monitor/frontend",
-    "cameras": "node scripts/cameras.mjs"
+    "cameras": "node scripts/cameras.mjs",
+    "tv": "node scripts/tv.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

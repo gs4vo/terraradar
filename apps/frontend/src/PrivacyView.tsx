@@ -36,7 +36,7 @@ export default function PrivacyView() {
         A previsão vem do Open-Meteo e os nomes de lugares, do OpenStreetMap: eles recebem o ponto aproximado pelo nosso
         servidor, sem saber quem pediu. Na tela Mundo, seu navegador baixa o mapa direto do OpenFreeMap, que vê seu
         endereço de internet, como qualquer site que você visita. O mesmo vale para o RainViewer, se você ligar o radar de
-        chuva, para a NASA, se ligar o satélite, e para o YouTube ou a Windy, se abrir uma câmera ao vivo. Ao ouvir uma rádio, o som vem direto do endereço dela. Nenhum deles é
+        chuva, para a NASA, se ligar o satélite, e para o YouTube ou a Windy, se abrir uma câmera ao vivo. Ao ouvir uma rádio ou ver um canal de TV, o som e a imagem vêm direto do endereço deles. Nenhum deles é
         carregado antes disso.
       </p>
       <p>

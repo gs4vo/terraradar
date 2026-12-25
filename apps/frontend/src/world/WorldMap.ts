@@ -61,6 +61,12 @@ export const CAMERA = {
     '<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 13 17H4.5A1.5 1.5 0 0 1 3 15.5zM14.5 11l6-3v8l-6-3z" fill="#fff"/>'
 };
 
+export const TV = {
+  color: "#2a6fd6",
+  symbol:
+    '<path d="M4 8h16v10H4zM8.5 3.5L12 8l3.5-4.5M8 21h8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+};
+
 const closed = (ring: Array<[number, number]>) => [...ring, ring[0]!];
 const collection = (features: Feature[]): FeatureCollection => ({ type: "FeatureCollection", features });
 const point = (event: WorldEvent, properties: Record<string, unknown>): Feature => ({
@@ -75,9 +81,9 @@ const boltPoint = ({ longitude, latitude }: Bolt, properties: Record<string, unk
   properties,
   geometry: { type: "Point", coordinates: [longitude, latitude] }
 });
-const cameraPoint = ({ id, title, live, longitude, latitude }: Camera): Feature => ({
+const cameraPoint = ({ id, title, live, icon, longitude, latitude }: Camera): Feature => ({
   type: "Feature",
-  properties: { id, kind: live ? "camera" : "webcam", label: title, importance: live ? 2 : 1 },
+  properties: { id, kind: icon ?? (live ? "camera" : "webcam"), label: title, importance: live ? 2 : 1 },
   geometry: { type: "Point", coordinates: [longitude, latitude] }
 });
 
@@ -665,8 +671,8 @@ export class WorldMap {
 
   private async addIcons(): Promise<void> {
     await Promise.all(
-      [...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const), ...(["station", "camera"] as const)].map(async (kind) => {
-        const { color, symbol } = kind === "station" ? STATION : kind === "camera" ? CAMERA : KINDS[kind];
+      [...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const), ...(["station", "camera", "tv"] as const)].map(async (kind) => {
+        const { color, symbol } = kind === "station" ? STATION : kind === "camera" ? CAMERA : kind === "tv" ? TV : KINDS[kind];
         const image = new Image(72, 72);
         image.src = `data:image/svg+xml,${encodeURIComponent(
           `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="${color}" stroke="#fff" stroke-width="2.5"/><g transform="translate(6 6)">${symbol}</g></svg>`
