@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { HttpClientService } from "../../common/http/http-client.service";
 import { optionalNumber, optionalString } from "../../common/utils/records";
@@ -21,9 +21,14 @@ interface NominatimReverse {
   address?: Record<string, unknown>;
 }
 
+const REVERSE_EVERY_MS = 1000;
+const REVERSE_MAX_WAIT_MS = 5000;
+
 @Injectable()
 export class GeocodingProvider {
   private readonly userAgent: string;
+  /** Quando a próxima consulta ao Nominatim pode sair. */
+  private nextReverse = 0;
 
   constructor(
     private readonly http: HttpClientService,
@@ -43,6 +48,12 @@ export class GeocodingProvider {
   }
 
   async reverse(latitude: number, longitude: number): Promise<Omit<City, "id"> | null> {
+    // O Nominatim é gratuito e pede no máximo uma consulta por segundo.
+    const wait = Math.max(0, this.nextReverse - Date.now());
+    if (wait > REVERSE_MAX_WAIT_MS) throw new ServiceUnavailableException("Muitos lugares procurados ao mesmo tempo");
+    this.nextReverse = Date.now() + wait + REVERSE_EVERY_MS;
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+
     const url = new URL("https://nominatim.openstreetmap.org/reverse");
     url.searchParams.set("format", "jsonv2");
     url.searchParams.set("zoom", "10");
@@ -51,7 +62,7 @@ export class GeocodingProvider {
 
     const response = await this.http.getJson<NominatimReverse>(url.toString(), {
       timeoutMs: 6000,
-      headers: { "User-Agent": this.userAgent, "Accept-Language": "pt-BR" }
+      headers: { "User-Agent": this.userAgent, "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.5" }
     });
     const address = response.address ?? {};
     const name =

@@ -82,6 +82,13 @@ const NAMES: Record<string, string> = {
   "Mid-Indian Ridge": "Dorsal do Índico",
   "Southwest Indian Ridge": "Dorsal Sudoeste do Índico",
   "Southeast Indian Ridge": "Dorsal Sudeste do Índico",
+  "southeast Indian Ridge": "Dorsal Sudeste do Índico",
+  "southwest Indian Ridge": "Dorsal Sudoeste do Índico",
+  "Indian-Antarctic Ridge": "Dorsal Índico-Antártica",
+  "Mariana Islands": "Ilhas Marianas",
+  "Prince Edward Islands": "Ilhas do Príncipe Eduardo",
+  "Rat Islands": "Ilhas Rat",
+  "D'Entrecasteaux Islands": "Ilhas D'Entrecasteaux",
   "Carlsberg Ridge": "Dorsal de Carlsberg",
   "Reykjanes Ridge": "Dorsal de Reykjanes",
   "Pacific-Antarctic Ridge": "Dorsal Pacífico-Antártica",
@@ -132,7 +139,7 @@ function withPreposition(name: string): string {
   return /^(Ilha |Dorsal |África$|Austrália$|Nova Zelândia$)/.test(name) ? `da ${name}` : `de ${name}`;
 }
 
-const PART: Record<string, string> = { northern: "norte", southern: "sul", central: "central" };
+const PART: Record<string, string> = { northern: "norte", southern: "sul", central: "central", western: "oeste", eastern: "leste" };
 
 export function translatePlace(place: string): string {
   const text = place.trim();
@@ -150,6 +157,9 @@ export function translatePlace(place: string): string {
     if (direction) return `${Math.round(Number(miles[1]) * 1.609)} km a ${direction} de ${translatePlace(miles[3]!)}`;
   }
 
+  const coast = /^(?:off|near) the coast of (.+)$/i.exec(text);
+  if (coast) return `Perto da costa de ${translatePlace(coast[1]!)}`;
+
   const comma = text.lastIndexOf(", ");
   if (comma > 0) {
     return `${translatePlace(text.slice(0, comma))}, ${translatePlace(text.slice(comma + 2))}`;
@@ -160,7 +170,7 @@ export function translatePlace(place: string): string {
     return `${AREA_NAMES[area[1]!.toLowerCase()]} ${withPreposition(translateName(area[2]!))}`;
   }
 
-  const part = /^(northern|southern|central) (?:the )?(.+)$/i.exec(text);
+  const part = /^(northern|southern|central|western|eastern) (?:the )?(.+)$/i.exec(text);
   if (part) {
     return `${translateName(part[2]!)} (${PART[part[1]!.toLowerCase()]})`;
   }

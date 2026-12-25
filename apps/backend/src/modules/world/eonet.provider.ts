@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { HttpClientService } from "../../common/http/http-client.service";
 import { translatePlace } from "./translate";
-import { WorldEvent } from "./world.types";
+import { PastEvent, WorldEvent } from "./world.types";
 
 export interface EonetEvent {
   id?: string;
@@ -44,7 +44,12 @@ export class EonetProvider {
     return this.fetch("category=volcanoes,wildfires&status=open&days=45", toLandEvent);
   }
 
-  private async fetch(query: string, convert: (event: EonetEvent) => WorldEvent[]): Promise<WorldEvent[]> {
+  /** Ciclones e vulcões registrados nos últimos dias, inclusive os que já acabaram. */
+  getPast(days: number): Promise<PastEvent[]> {
+    return this.fetch(`category=severeStorms,volcanoes&status=all&days=${days}`, toPast);
+  }
+
+  private async fetch<T extends WorldEvent>(query: string, convert: (event: EonetEvent) => T[]): Promise<T[]> {
     const response = await this.http.getJson<{ events?: EonetEvent[] }>(`${API}?${query}`, { timeoutMs: 30_000 });
     return (response.events ?? []).flatMap((event) => convert(event));
   }
@@ -75,6 +80,11 @@ function fixes(event: EonetEvent): Fix[] {
     })
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
 }
+
+export const toPast = (event: EonetEvent): PastEvent[] =>
+  event.categories?.some(({ id }) => id === "volcanoes")
+    ? toLandEvent(event)
+    : toStorm(event, 0).map((storm) => ({ ...storm, times: fixes(event).map(({ date }) => Date.parse(date)) }));
 
 export function toStorm(event: EonetEvent, now = Date.now()): WorldEvent[] {
   const points = fixes(event);

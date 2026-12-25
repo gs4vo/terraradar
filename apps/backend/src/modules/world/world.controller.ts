@@ -1,5 +1,6 @@
 import { Controller, Get, Header, Query } from "@nestjs/common";
 import { CoordinatesQueryDto } from "../../common/dto/coordinates-query.dto";
+import { AtlasService } from "./atlas.service";
 import { ShapesService } from "./shapes.service";
 import { SkyService } from "./sky.service";
 import { WorldService } from "./world.service";
@@ -9,7 +10,8 @@ export class WorldController {
   constructor(
     private readonly world: WorldService,
     private readonly sky: SkyService,
-    private readonly shapes: ShapesService
+    private readonly shapes: ShapesService,
+    private readonly atlas: AtlasService
   ) {}
 
   @Get()
@@ -28,6 +30,18 @@ export class WorldController {
   @Header("Cache-Control", "public, max-age=600")
   getShapes() {
     return this.shapes.getShapes();
+  }
+
+  @Get("wind")
+  @Header("Cache-Control", "public, max-age=900")
+  getWind() {
+    return this.atlas.getWind();
+  }
+
+  @Get("history")
+  @Header("Cache-Control", "public, max-age=600")
+  getHistory() {
+    return this.atlas.getHistory();
   }
 
   @Get("passes")

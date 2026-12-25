@@ -32,7 +32,7 @@ export class CitiesService {
   reverse(lat: number, lon: number): Promise<City> {
     const latitude = Number(lat.toFixed(2));
     const longitude = Number(lon.toFixed(2));
-    return this.cache.staleWhileRevalidate(`city-at:v1:${latitude}:${longitude}`, WEEK, 4 * WEEK, async () => {
+    return this.cache.staleWhileRevalidate(`city-at:v2:${latitude}:${longitude}`, WEEK, 4 * WEEK, async () => {
       const place = await this.provider.reverse(latitude, longitude);
       if (!place) {
         throw new NotFoundException("Nenhuma cidade encontrada neste ponto");

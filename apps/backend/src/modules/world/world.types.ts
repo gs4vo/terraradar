@@ -76,3 +76,22 @@ export interface Aurora {
   north: number[];
   south: number[];
 }
+
+/** Vento a 10 m do chão em uma grade do mundo, em km/h. Linhas do norte para o sul; colunas de 0 para leste. */
+export interface WindField {
+  time: number;
+  step: number;
+  columns: number;
+  rows: number;
+  east: number[];
+  north: number[];
+}
+
+/** Um ciclone com a hora de cada ponto da rota, para rever o caminho. */
+export type PastEvent = WorldEvent & { times?: number[] };
+
+export interface WorldHistory {
+  from: number;
+  to: number;
+  events: PastEvent[];
+}

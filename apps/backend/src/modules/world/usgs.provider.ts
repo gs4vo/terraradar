@@ -16,13 +16,22 @@ const PERIOD_MS = 7 * 86_400_000;
 export class UsgsProvider {
   constructor(private readonly http: HttpClientService) {}
 
-  async getQuakes(): Promise<WorldEvent[]> {
+  getQuakes(): Promise<WorldEvent[]> {
+    return this.fetch(4, PERIOD_MS);
+  }
+
+  /** Só os mais fortes, para um período longo não lotar o mapa. */
+  getPastQuakes(periodMs: number): Promise<WorldEvent[]> {
+    return this.fetch(4.5, periodMs);
+  }
+
+  private async fetch(magnitude: number, periodMs: number): Promise<WorldEvent[]> {
     const url = new URL("https://earthquake.usgs.gov/fdsnws/event/1/query");
     url.searchParams.set("format", "geojson");
-    url.searchParams.set("minmagnitude", "4");
+    url.searchParams.set("minmagnitude", String(magnitude));
     url.searchParams.set("orderby", "time");
     url.searchParams.set("limit", "1000");
-    url.searchParams.set("starttime", new Date(Date.now() - PERIOD_MS).toISOString());
+    url.searchParams.set("starttime", new Date(Date.now() - periodMs).toISOString());
 
     const response = await this.http.getJson<{ features?: UsgsFeature[] }>(url.toString(), { timeoutMs: 15_000 });
     return (response.features ?? []).flatMap(toQuake);

@@ -28,6 +28,8 @@ test("traduz os lugares do USGS", () => {
     "Kermadec Islands, New Zealand": "Ilhas Kermadec, Nova Zelândia",
     "Bonin Islands, Japan region": "Ilhas Bonin, Japão",
     "54 km W of Atka, Alaska": "54 km a oeste de Atka, Alasca",
+    "western Indian-Antarctic Ridge": "Dorsal Índico-Antártica (oeste)",
+    "off the coast of Aisen, Chile": "Perto da costa de Aisen, Chile",
     "Lugar Desconhecido": "Lugar Desconhecido"
   };
   for (const [from, to] of Object.entries(cases)) {
