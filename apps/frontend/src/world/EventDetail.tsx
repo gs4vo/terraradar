@@ -11,9 +11,11 @@ interface Props {
   now: number;
   onBack: () => void;
   children?: ReactNode;
+  /** Depois dos dados e das orientações de segurança. */
+  after?: ReactNode;
 }
 
-export function EventDetail({ event, all, now, onBack, children }: Props) {
+export function EventDetail({ event, all, now, onBack, children, after }: Props) {
   return (
     <div className="event-detail">
       <BackButton onBack={onBack} />
@@ -44,6 +46,7 @@ export function EventDetail({ event, all, now, onBack, children }: Props) {
           no litoral da região deve seguir as autoridades locais.
         </p>
       )}
+      {after}
       <a href={event.url} target="_blank" rel="noopener noreferrer">
         Ver na fonte ({KINDS[event.kind].source})
       </a>

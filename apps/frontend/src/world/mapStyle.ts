@@ -53,6 +53,7 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
       events: geojson(EMPTY),
       selected: geojson(EMPTY),
       waves: geojson(EMPTY),
+      radios: geojson(EMPTY),
       shape: geojson(EMPTY)
     },
     layers: [
@@ -320,6 +321,32 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
           "circle-stroke-color": "#ffd257",
           "circle-stroke-width": 3
         }
+      },
+      {
+        id: "radios",
+        type: "circle",
+        source: "radios",
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 2.6, 5, 6, 9, 9],
+          "circle-color": ["case", ["get", "on"], "#ffd257", "#c2338f"],
+          "circle-stroke-color": "#fff",
+          "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 5, 1.5]
+        }
+      },
+      {
+        id: "radio-on",
+        type: "circle",
+        source: "radios",
+        filter: ["get", "on"],
+        paint: { "circle-radius": 10, "circle-color": "#ffd257", "circle-stroke-color": "#1b1d4a", "circle-stroke-width": 3 }
+      },
+      {
+        id: "radio-name",
+        type: "symbol",
+        source: "radios",
+        minzoom: 4.5,
+        layout: { "text-field": ["get", "label"], "text-font": BOLD, "text-size": 12.5, "text-anchor": "top", "text-offset": [0, 0.8] },
+        paint: { "text-color": "#1b1d4a", "text-halo-color": "#fff", "text-halo-width": 1.6 }
       },
       {
         id: "quakes",

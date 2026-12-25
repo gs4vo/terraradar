@@ -1,3 +1,4 @@
+import { ReactNode } from "react";
 import { Camera, looksDark, sunNow } from "../lib/cameras";
 import { ago } from "../lib/worldEvents";
 import { BackButton } from "./BackButton";
@@ -42,9 +43,10 @@ interface DetailProps {
   now: number;
   backLabel?: string;
   onBack: () => void;
+  children?: ReactNode;
 }
 
-export function CameraDetail({ camera, now, backLabel = "Todas as câmeras", onBack }: DetailProps) {
+export function CameraDetail({ camera, now, backLabel = "Todas as câmeras", onBack, children }: DetailProps) {
   return (
     <div className="event-detail camera-detail">
       <BackButton onBack={onBack} label={backLabel} />
@@ -52,6 +54,7 @@ export function CameraDetail({ camera, now, backLabel = "Todas as câmeras", onB
       <h2>{camera.title}</h2>
       <p>{camera.place}</p>
       {sunNow(camera, now) && <p>{SUN[sunNow(camera, now)!]} agora.</p>}
+      {children}
       {!camera.live && (
         <p>Esta câmera manda fotos em sequência, e não vídeo.{camera.updatedAt && ` Última foto ${ago(camera.updatedAt, now)}.`}</p>
       )}

@@ -1,4 +1,5 @@
 import { Camera } from "./cameras";
+import { RadioStation } from "./radios";
 import { DisasterShape } from "./shapes";
 import { Place } from "./sphere";
 import { AlertsResponse, City, Forecast, SkySnapshot, StationPass, WorldSnapshot } from "./types";
@@ -77,5 +78,7 @@ export const fetchTopCameras = async (group: string, signal?: AbortSignal): Prom
   const { cameras } = await get<{ cameras: Array<Omit<Camera, "credit">> }>("/cameras/top", { group }, signal);
   return cameras.map((camera) => ({ ...camera, credit: "Windy" }));
 };
+
+export const fetchRadios = (signal?: AbortSignal) => get<RadioStation[]>("/radios", {}, signal);
 
 export const fetchShapes = (signal?: AbortSignal) => get<DisasterShape[]>("/world/shapes", {}, signal);

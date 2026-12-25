@@ -10,6 +10,7 @@ import { CamerasModule } from "./modules/cameras/cameras.module";
 import { CitiesModule } from "./modules/cities/cities.module";
 import { ForecastModule } from "./modules/forecast/forecast.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { RadiosModule } from "./modules/radios/radios.module";
 import { WorldModule } from "./modules/world/world.module";
 
 @Module({
@@ -27,6 +28,7 @@ import { WorldModule } from "./modules/world/world.module";
     CitiesModule,
     WorldModule,
     CamerasModule,
+    RadiosModule,
     NotificationsModule
   ],
   controllers: [AppController],

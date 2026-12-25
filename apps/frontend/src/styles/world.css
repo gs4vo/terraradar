@@ -407,6 +407,41 @@
 .film-bar a {
   white-space: nowrap;
 }
+.radio-bar {
+  grid-template-columns: 44px minmax(0, 1fr) 36px;
+  padding-right: 8px;
+}
+.radio-bar b {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.radio-bar .radio-close {
+  width: 36px;
+  background: none;
+  color: var(--muted);
+}
+.radio-close svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.radio-group h2 {
+  margin-top: 14px;
+  font-size: 18px;
+}
+.local-radio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 12px 0;
+}
+.local-radio small {
+  color: var(--muted);
+}
 .today-chip {
   background: linear-gradient(100deg, #6a3fd0, #d8483f) !important;
   color: #fff !important;
@@ -572,6 +607,10 @@
   margin-bottom: 18px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
+}
+.facts ~ .nearby {
+  margin: 18px 0 0;
+  border: 0;
 }
 .nearby h3 {
   font-size: 18px;

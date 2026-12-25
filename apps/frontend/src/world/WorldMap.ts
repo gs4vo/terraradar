@@ -1,9 +1,10 @@
 import { GeoJSONSource, ImageSource, Map as MapLibreMap, MapLayerMouseEvent, MapLayerTouchEvent, MapMouseEvent, MapTouchEvent, PointLike, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { Feature, FeatureCollection } from "geojson";
+import type { Feature, FeatureCollection, Point } from "geojson";
 import { prefersReducedMotion } from "../lib/math";
 import { Camera } from "../lib/cameras";
+import { RadioStation } from "../lib/radios";
 import { Film } from "../lib/film";
 import { DisasterShape, moveOutline } from "../lib/shapes";
 import { bearing, degreesBetween, Place, travel } from "../lib/sphere";
@@ -94,6 +95,8 @@ export class WorldMap {
   private rippling = false;
   private cameras?: Camera[];
   private camera?: Camera;
+  private radios?: RadioStation[];
+  private playing?: string;
   private visible: Record<LayerId, boolean> = { night: true, aurora: true, station: true, plates: false, tracks: true };
   private platesLoaded = false;
 
@@ -174,7 +177,7 @@ export class WorldMap {
       this.platesLoaded = true;
       this.source("plates")?.setData("/plates.json");
     }
-    const shown = visible && !(layer === "night" && this.film?.below === "states") && !((layer === "station" || layer === "aurora") && (this.rippling || this.shape));
+    const shown = visible && !(layer === "night" && this.film?.below === "states") && !((layer === "station" || layer === "aurora") && (this.rippling || this.shape || this.radios));
     LAYERS[layer].forEach((id) => this.map.getLayer(id) && this.map.setLayoutProperty(id, "visibility", shown ? "visible" : "none"));
   }
 
@@ -189,6 +192,31 @@ export class WorldMap {
     this.cameras = cameras;
     this.camera = selected;
     this.paint();
+  }
+
+  /** Com uma lista, o mapa mostra as rádios no lugar dos eventos. */
+  setRadios(radios?: RadioStation[], playing?: string): void {
+    const listed = this.radios !== radios;
+    if (!listed && this.playing === playing) return;
+    this.radios = radios;
+    this.playing = playing;
+    if (!listed) return this.paintRadios();
+    this.setLayer("station", this.visible.station);
+    this.setLayer("aurora", this.visible.aurora);
+    this.paint();
+  }
+
+  private paintRadios(): void {
+    if (!this.ready) return;
+    this.source("radios")?.setData(
+      collection(
+        (this.radios ?? []).map(({ id, name, longitude, latitude }) => ({
+          type: "Feature",
+          properties: { id, label: name, on: id === this.playing },
+          geometry: { type: "Point", coordinates: [longitude, latitude] }
+        }))
+      )
+    );
   }
 
   /** Blocos do mapa que estão na tela, como "4/5/8,4/6/8". De longe, vem vazio. */
@@ -348,6 +376,12 @@ export class WorldMap {
     this.map.flyTo({ center: [longitude, latitude], zoom, padding, duration: prefersReducedMotion() ? 0 : 1800 });
   }
 
+  /** O globo inteiro, com este lado para a frente. */
+  turnTo({ longitude, latitude }: Place, padding: Padding): void {
+    const tilt = Math.max(-35, Math.min(35, latitude));
+    this.flyToPlace(longitude, tilt, padding, this.globeZoom(padding) + polarZoom(tilt));
+  }
+
   flyToCamera({ longitude, latitude }: Camera, padding: Padding): void {
     this.flyToPlace(longitude, latitude, padding, Math.min(Math.max(this.map.getZoom(), 9), 14));
   }
@@ -422,6 +456,14 @@ export class WorldMap {
       [x - TAP_TOLERANCE, y - TAP_TOLERANCE],
       [x + TAP_TOLERANCE, y + TAP_TOLERANCE]
     ];
+    if (this.radios) {
+      const far = ({ geometry }: Feature) => {
+        const at = this.map.project((geometry as Point).coordinates as [number, number]);
+        return Math.hypot(at.x - x, at.y - y);
+      };
+      const [radio] = this.map.queryRenderedFeatures(box, { layers: ["radios"] }).sort((a, b) => far(a) - far(b));
+      return radio && String(radio.properties.id);
+    }
     const [best] = this.map
       .queryRenderedFeatures(box, { layers: ["station", "quakes", "icons"] })
       .sort((a, b) => Number(b.properties.importance) - Number(a.properties.importance));
@@ -437,6 +479,8 @@ export class WorldMap {
 
   private paint(): void {
     if (!this.ready) return;
+    this.paintRadios();
+    if (this.radios) return ["events", "alerts", "tracks", "selected"].forEach((id) => this.source(id)?.setData(EMPTY));
     if (this.cameras) return this.paintCameras(this.cameras);
     const now = Date.now();
     // O mais importante por último, para ficar por cima.

@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { ShareDialog } from "../ShareDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchCameras, fetchPasses, fetchShapes, fetchSky, fetchTopCameras, fetchWorld, roundCoordinate } from "../lib/api";
+import { fetchCameras, fetchPasses, fetchRadios, fetchShapes, fetchSky, fetchTopCameras, fetchWorld, roundCoordinate } from "../lib/api";
 import { bestFirst, Camera, CameraFilter, CAMERA_FILTERS, CAMERAS, join, matches, STATION_CAMERA, surprise, WINDY_GROUPS } from "../lib/cameras";
 import { defaultCity } from "../lib/cities";
 import { hasPlace } from "../lib/nearby";
 import { fetchRadar } from "../lib/radar";
 import { fetchSatellite } from "../lib/satellite";
+import { radio, useRadio } from "../lib/radioPlayer";
+import { closest, RadioStation, surpriseRadio } from "../lib/radios";
 import { areaKm2, coverSentence, DisasterShape, moveOutline, sizeSentence } from "../lib/shapes";
 import { Place } from "../lib/sphere";
 import { storiesOf, Story } from "../lib/today";
@@ -22,6 +24,7 @@ import { FilmBar, FilmKind } from "./FilmBar";
 import { NearbyCameras } from "./NearbyCameras";
 import { HALF_FRACTION, isWide, PANEL_WIDTH, PEEK_HEIGHT, SheetState } from "./panel";
 import { QuakeWaves } from "./QuakeWaves";
+import { LocalRadio, RadioBar, RadioList } from "./Radios";
 import { Sheet } from "./Sheet";
 import { StationDetail } from "./StationDetail";
 import { Stories } from "./Stories";
@@ -152,11 +155,31 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const beside = !cameras && besideEvent?.eventId === selectedId ? besideEvent?.camera : undefined;
   const camera = cameras ? openCamera : beside;
 
+  const [radiosOn, setRadiosOn] = useState(false);
+  const { station: tuned } = useRadio();
+  const { data: radios, isError: radiosFailed } = useQuery({
+    queryKey: ["radios"],
+    queryFn: ({ signal }) => fetchRadios(signal),
+    staleTime: 12 * 60 * MINUTE,
+    enabled: (radiosOn || camera !== undefined) && !hidden
+  });
+  const radiosRef = useRef(radios);
+  useEffect(() => {
+    radiosRef.current = radios;
+  }, [radios]);
+  const tune = useCallback((station: RadioStation) => radio.play(station, closest(radiosRef.current ?? [], station, 4)), []);
+
   const camerasRef = useRef(cameras);
   useEffect(() => {
     camerasRef.current = cameras;
   }, [cameras]);
   const pick = useCallback((id: string) => {
+    const station = radiosRef.current?.find((option) => option.id === id);
+    if (station) {
+      tune(station);
+      bodyRef.current?.scrollTo(0, 0);
+      return;
+    }
     setTour(undefined);
     setBesideEvent(undefined);
     const chosen = camerasRef.current?.find((camera) => camera.id === id);
@@ -165,7 +188,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     setSelectedId(chosen?.id === STATION_CAMERA ? STATION_ID : chosen ? undefined : id);
     setSheet("half");
     bodyRef.current?.scrollTo(0, 0);
-  }, []);
+  }, [tune]);
 
   useEffect(() => {
     let map: WorldMap;
@@ -199,6 +222,21 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     const map = mapRef.current;
     map?.setCameras(cameras?.filter(({ id }) => id !== STATION_CAMERA), camera);
   }, [cameras, camera]);
+  // Onde o sol nasce agora pode estar do outro lado do globo: vira para a primeira câmera, uma vez só.
+  const sunrise = cameraFilter === "sun" && topCameras ? cameras?.[0] : undefined;
+  const turnedRef = useRef(false);
+  useEffect(() => {
+    if (cameraFilter !== "sun") turnedRef.current = false;
+    else if (sunrise && !turnedRef.current) {
+      turnedRef.current = true;
+      mapRef.current?.turnTo(sunrise, padding("half"));
+    }
+  }, [cameraFilter, sunrise]);
+  useEffect(() => mapRef.current?.setRadios(radiosOn ? (radios ?? []) : undefined, tuned?.id), [radiosOn, radios, tuned]);
+  // Na tela Clima não há botão para parar a rádio.
+  useEffect(() => {
+    if (hidden) radio.stop();
+  }, [hidden]);
   useEffect(() => {
     if (camera) mapRef.current?.flyToCamera(camera, padding("half"));
   }, [camera]);
@@ -244,9 +282,29 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     setWhatIf(false);
     setPlaced(undefined);
   };
+  const toggleRadios = () => {
+    setRadiosOn(!radiosOn);
+    setCameraFilter(undefined);
+    leaveWhatIf();
+    setFilmKind(undefined);
+    setSelectedId(undefined);
+    setSheet(radiosOn ? "peek" : "half");
+    bodyRef.current?.scrollTo(0, 0);
+    mapRef.current?.home(padding(radiosOn ? "peek" : "half"));
+  };
+  const visitRadio = (station: RadioStation) => {
+    tune(station);
+    bodyRef.current?.scrollTo(0, 0);
+    mapRef.current?.flyToPlace(station.longitude, station.latitude, padding("half"), 3.4);
+  };
+  const surpriseRadioNow = () => {
+    const next = surpriseRadio(radios ?? [], tuned?.id);
+    if (next) visitRadio(next);
+  };
   const toggleFilm = (kind: FilmKind) => {
     setFilmKind(filmKind === kind ? undefined : kind);
     if (filmKind === kind) return;
+    setRadiosOn(false);
     setCameraFilter(undefined);
     leaveWhatIf();
     setSelectedId(undefined);
@@ -259,6 +317,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
   const chooseCameras = (next?: CameraFilter) => {
     setCameraFilter(next);
+    setRadiosOn(false);
     leaveWhatIf();
     setOpenCamera(undefined);
     setSelectedId(undefined);
@@ -279,6 +338,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const toggleWhatIf = () => {
     leaveWhatIf();
     setWhatIf(!whatIf);
+    setRadiosOn(false);
     setSelectedId(undefined);
     setFilmKind(undefined);
     setSheet(whatIf ? "peek" : "half");
@@ -311,6 +371,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     const key = `${roundCoordinate(city.latitude)},${roundCoordinate(city.longitude)}`;
     const forecast = readStored<Array<[string, Forecast]>>("forecasts")?.find(([other]) => other === key)?.[1];
     setFilter("all");
+    setRadiosOn(false);
     setCameraFilter(undefined);
     leaveWhatIf();
     setFilmKind(undefined);
@@ -339,6 +400,19 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     mapRef.current?.home(padding("peek"));
   };
 
+  // Em um aviso, o que fazer vem antes das câmeras.
+  const warning = selected?.kind === "alert" || selected?.kind === "tsunami";
+  const nearbyCameras = selectedId && selected && hasPlace(selected) && (
+    <NearbyCameras
+      key={`cameras-${selected.id}`}
+      event={selected}
+      onPick={(chosen) => {
+        setBesideEvent({ camera: chosen, eventId: selected.id });
+        bodyRef.current?.scrollTo(0, 0);
+      }}
+    />
+  );
+
   const pending = !data || (!data.updatedAt && events.length === 0);
   const failing = data ? Object.values(data.sources).some((source) => !source.ok) : false;
 
@@ -355,17 +429,17 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
       <div className="world-top">
         <div className="chips" role="group" aria-label="Tipo de evento">
-          {rippling && !whatIf && !cameraFilter && (
+          {rippling && !whatIf && !cameraFilter && !radiosOn && (
             <button type="button" className="wave-chip" onClick={() => pick(rippling.id)}>
               Terremoto atravessando a Terra agora
             </button>
           )}
-          {events.length > 0 && !cameraFilter && !whatIf && (
+          {events.length > 0 && !cameraFilter && !whatIf && !radiosOn && (
             <button type="button" className="today-chip" onClick={startTour}>
               A Terra hoje
             </button>
           )}
-          {!whatIf && (
+          {!whatIf && !radiosOn && (
             <button type="button" className="film-chip" aria-pressed={cameraFilter !== undefined} onClick={() => chooseCameras(cameraFilter ? undefined : "all")}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 13 17H4.5A1.5 1.5 0 0 1 3 15.5zM14.5 11l6-3v8l-6-3z" />
@@ -379,7 +453,15 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
                 {label}
               </button>
             ))}
-          {!cameraFilter && (
+          {!cameraFilter && !whatIf && (
+            <button type="button" className="film-chip" aria-pressed={radiosOn} onClick={toggleRadios}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 10h16v10H4zM7 10L17 4M8 15h.1M13 14h4M13 17h4" />
+              </svg>
+              Rádios
+            </button>
+          )}
+          {!cameraFilter && !radiosOn && (
             <>
               <button type="button" className="film-chip" aria-pressed={whatIf} onClick={toggleWhatIf}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -417,6 +499,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             </>
           )}
         </div>
+        <RadioBar />
         {filmKind && (
           <FilmBar
             key={filmKind}
@@ -498,6 +581,13 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             <div className="sheet-header">
               <h1>E se fosse aqui?</h1>
             </div>
+          ) : radiosOn ? (
+            <div className="sheet-header">
+              <h1>Rádios do mundo</h1>
+              <button type="button" className="pill" onClick={surpriseRadioNow} disabled={!radios}>
+                Me surpreenda
+              </button>
+            </div>
           ) : cameras ? (
             <div className="sheet-header">
               <h1>{cameras.length} {cameras.length === 1 ? "câmera" : "câmeras"}</h1>
@@ -534,6 +624,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             ) : (
               <ShapeList shapes={shapes} failed={shapesFailed} city={city} onPick={placeShape} />
             )
+          ) : radiosOn ? (
+            <RadioList stations={radios} failed={radiosFailed} city={city} onPick={visitRadio} />
           ) : selectedId === STATION_ID ? (
             <StationDetail points={sky?.station ?? []} backLabel={cameras && "Todas as câmeras"} onBack={() => setSelectedId(undefined)} />
           ) : camera ? (
@@ -546,24 +638,17 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
                 setBesideEvent(undefined);
                 if (beside && selected) mapRef.current?.flyTo(selected, padding("half"));
               }}
-            />
+            >
+              <LocalRadio stations={radios} place={camera} onPick={tune} />
+            </CameraDetail>
           ) : cameras ? (
             <CameraList cameras={bestFirst(cameras, now)} now={now} onPick={pick} />
           ) : selected ? (
-            <EventDetail event={selected} all={events} now={now} onBack={() => setSelectedId(undefined)}>
+            <EventDetail event={selected} all={events} now={now} onBack={() => setSelectedId(undefined)} after={warning && nearbyCameras}>
               {selectedId && makesWaves(selected) && (
                 <QuakeWaves key={selected.id} quake={selected} city={city} onMinute={showWaves} />
               )}
-              {selectedId && hasPlace(selected) && (
-                <NearbyCameras
-                  key={`cameras-${selected.id}`}
-                  event={selected}
-                  onPick={(chosen) => {
-                    setBesideEvent({ camera: chosen, eventId: selected.id });
-                    bodyRef.current?.scrollTo(0, 0);
-                  }}
-                />
-              )}
+              {!warning && nearbyCameras}
             </EventDetail>
           ) : (
             <>
@@ -589,7 +674,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               </ul>
             </>
           )}
-          {whatIf ? null : cameras ? (
+          {whatIf || radiosOn || beside ? null : cameras ? (
             !camera && (
               <>
                 <p className="note">Câmeras que os próprios donos deixam abertas para todos. Se uma sair do ar, tente mais tarde.</p>

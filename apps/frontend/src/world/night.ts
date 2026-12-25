@@ -44,7 +44,7 @@ export const isNight = (latitude: number, longitude: number, at = Date.now()) =>
 /** O sol está cruzando o horizonte aqui? Perto dos polos, onde ele passa dias sem nascer ou se pôr, não vale. */
 export function sunEvent(latitude: number, longitude: number, at = Date.now()): "rising" | "setting" | undefined {
   const height = sunHeight(latitude, longitude, at);
-  if (height < -5 || height > 5) return undefined;
+  if (height < -6 || height > 6) return undefined;
   if (Math.abs(Math.tan(latitude * RAD) * Math.tan(sunAt(at).declination)) >= 1) return undefined;
   return sunHeight(latitude, longitude, at + 60_000) > height ? "rising" : "setting";
 }
