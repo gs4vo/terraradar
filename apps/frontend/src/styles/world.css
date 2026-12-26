@@ -833,3 +833,188 @@
     opacity: 0;
   }
 }
+.party-chip {
+  background: linear-gradient(100deg, #c9820a, #e2572b) !important;
+  color: #fff !important;
+}
+.buoy-view {
+  position: relative;
+  height: 220px;
+  margin: 4px 0 14px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  border-radius: 16px;
+  background: #0b2233;
+  color: #fff;
+  cursor: grab;
+  scrollbar-width: none;
+}
+/* A faixa preta com o código da boia, embaixo da foto, fica de fora. */
+.buoy-view img {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: 244px;
+}
+.buoy-view p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 20px;
+  text-align: center;
+}
+.camera-detail .facts {
+  margin-top: 16px;
+}
+.ground-trace {
+  position: relative;
+  height: 200px;
+  margin: 4px 0 14px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #0f1c24;
+  color: #fff;
+}
+.ground-trace canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ground-trace p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.space-rocks > h2 {
+  margin: 4px 0 6px;
+  font-size: 18px;
+}
+.space-rocks > ul:not(.events) li {
+  padding: 12px 0 14px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.4;
+}
+.space-rocks ul:not(.events) + h2 {
+  margin-top: 22px;
+}
+.space-rocks small {
+  color: var(--muted);
+}
+.space-ruler {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  margin: 10px 0 4px;
+}
+.people > p {
+  margin-top: 8px;
+  line-height: 1.45;
+}
+.people .people-count {
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.party > p {
+  line-height: 1.4;
+}
+.party .party-clock {
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.party .party-now {
+  margin-bottom: 10px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: linear-gradient(100deg, #c9820a, #e2572b);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+.party .party-here {
+  margin-top: 10px;
+}
+.party h2 {
+  margin-top: 22px;
+  font-size: 18px;
+}
+.curiosity {
+  margin-top: 22px;
+}
+.curiosity h2 {
+  font-size: 18px;
+}
+.curiosity > p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.curiosity ol {
+  margin: 8px 0 0;
+  padding-left: 24px;
+}
+.curiosity li {
+  padding: 5px 0;
+  font-weight: 600;
+}
+.curiosity a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.curiosity small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.film-bar .radio-song {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wave-toast {
+  position: fixed;
+  z-index: 20;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(420px, calc(100% - 24px));
+  padding: 12px 14px 12px 18px;
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 8px 30px #0006;
+  line-height: 1.3;
+  transform: translateX(-50%);
+  animation: wave-in 0.4s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.wave-toast p {
+  flex: 1;
+}
+.wave-toast small {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+.wave-toast .pill {
+  flex: none;
+  padding: 0 16px;
+  font-size: 15px;
+}
+@keyframes wave-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -20px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave-toast {
+    animation: none;
+  }
+}

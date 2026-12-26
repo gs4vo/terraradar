@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SUGGESTED } from "../lib/cities";
 import { makeForecast } from "../lib/fixtures";
-import { City } from "../lib/types";
 import { nightSide } from "../world/night";
-import { drawLandscape, LandscapeId, pickLandscape } from "./landscapes";
+import { drawLandscape, LandscapeId } from "./landscapes";
+import { NEW_ME, validMe } from "./me";
+import { randomScenery, SCENERY } from "./scenery";
 import { skyAt } from "./sky";
-
-const town = (change: Partial<City>): City => ({ id: "x", name: "X", latitude: -10, longitude: -50, ...change });
 
 test("o céu segue o sol", () => {
   const forecast = makeForecast();
@@ -40,25 +38,23 @@ test("chuva, neve e tempestade", () => {
   assert.deepEqual([with_(95).rain, with_(95).storm], [true, true]);
 });
 
-test("cada capital sugerida tem o seu desenho", () => {
-  const ids = SUGGESTED.map((city) => pickLandscape(city, { coastal: false, elevation: 0 }));
-  assert.equal(new Set(ids).size, SUGGESTED.length);
+test("o cenário é sorteado entre todos e nunca repete o último", () => {
+  const all = Object.keys(SCENERY) as LandscapeId[];
+  const drawn = Array.from({ length: 200 }, (_, i) => randomScenery("rio", i / 200));
+  assert.ok(!drawn.includes("rio"));
+  assert.equal(new Set(drawn).size, all.length - 1);
+  assert.ok(all.includes(randomScenery(undefined, 1)));
 });
 
-test("as outras cidades ganham a paisagem do lugar", () => {
-  const pick = (population: number, coastal: boolean, elevation: number) =>
-    pickLandscape(town({ population }), { coastal, elevation });
-  assert.equal(pick(1_000_000, true, 5), "metropole-praia");
-  assert.equal(pick(20_000, true, 5), "praia");
-  assert.equal(pick(1_000_000, false, 700), "metropole");
-  assert.equal(pick(20_000, false, 1600), "serra");
-  assert.equal(pick(20_000, false, 400), "interior");
-  assert.equal(pickLandscape(town({ latitude: 69.6, population: 64_000 }), { coastal: true, elevation: 5 }), "porto");
+test("um personagem guardado só vale se todas as peças ainda existem", () => {
+  assert.deepEqual(validMe({ ...NEW_ME, pet: "cat" }), { ...NEW_ME, pet: "cat" });
+  assert.equal(validMe({ ...NEW_ME, shirt: "url(x)" }), undefined);
+  assert.equal(validMe({ ...NEW_ME, pet: "dragon" }), undefined);
+  assert.equal(validMe(null), undefined);
 });
 
 test("os desenhos não têm número quebrado", () => {
-  const ids: LandscapeId[] = ["sao-paulo", "rio", "brasilia", "salvador", "fortaleza", "belo-horizonte", "manaus", "curitiba", "recife", "porto-alegre", "florianopolis", "metropole", "metropole-praia", "praia", "metropole-porto", "porto", "serra", "interior"];
-  for (const id of ids) assert.doesNotMatch(drawLandscape(id), /NaN|undefined|Infinity/, id);
+  for (const id of Object.keys(SCENERY) as LandscapeId[]) assert.doesNotMatch(drawLandscape(id), /NaN|undefined|Infinity/, id);
 });
 
 test("à meia-noite em Greenwich o lado escuro está sobre a África, e não sobre o Pacífico", () => {

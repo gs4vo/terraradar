@@ -14,7 +14,10 @@ import { forecastQuery } from "./forecastQuery";
 import { Landscape, LandscapeHandle } from "./Landscape";
 import { Notifications } from "./Notifications";
 import { Today } from "./Today";
+import { RainAsk } from "./RainAsk";
+import { Scenery } from "./Scenery";
 import { Tonight } from "./Tonight";
+import { useScenery } from "./useScenery";
 
 const QUARTER = 15 * 60_000;
 const WAVE =
@@ -28,6 +31,8 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
   const landscapeRef = useRef<LandscapeHandle>(null);
   const { city, chooseCity, favourites, toggleFavourite } = useCities();
   const [choosing, setChoosing] = useState(false);
+  const [framed, setFramed] = useState(false);
+  const { scenery, change } = useScenery(city.id, framed);
   const slot = useSlot(QUARTER);
   const { data, isError, isFetching, refetch } = useQuery(forecastQuery(city));
   const forecast = useMemo(() => (data ? alignForecast(data, Math.max(slot, Date.parse(data.fetchedAt))) : null), [data, slot]);
@@ -47,7 +52,7 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
   };
 
   return (
-    <main className="weather" ref={rootRef} hidden={hidden}>
+    <main className={framed ? "weather framed" : "weather"} ref={rootRef} hidden={hidden}>
       {forecast && alerts.data && (
         <Alerts key={city.id} alerts={alerts.data.alerts} utcOffsetSeconds={forecast.utcOffsetSeconds} now={slot} />
       )}
@@ -56,6 +61,9 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
         city={city}
         forecast={forecast}
         status={isError && !isFetching ? "Sem previsão no momento" : "Olhando o céu…"}
+        scenery={scenery}
+        framed={framed}
+        onLeaveFrame={() => setFramed(false)}
         onOpenCities={() => setChoosing(true)}
         rootRef={rootRef}
         ambientRef={ambientRef}
@@ -87,6 +95,7 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
           )}
           {forecast && (
             <div className="columns">
+              <RainAsk key={city.id} city={city} />
               <section className="week">
                 <h2>Próximos 7 dias</h2>
                 <p>Toque em um dia para ver a chuva hora a hora.</p>
@@ -102,6 +111,7 @@ export default function WeatherView({ hidden }: { hidden: boolean }) {
                 <Today forecast={forecast} />
               </section>
               <Tonight city={city} forecast={forecast} now={slot} />
+              <Scenery scenery={scenery} onChange={change} onFrame={() => setFramed(true)} />
               <Notifications city={city} />
             </div>
           )}

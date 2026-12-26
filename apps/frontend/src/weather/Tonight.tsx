@@ -1,8 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense, useState } from "react";
 import { fetchPasses, roundCoordinate } from "../lib/api";
+import { Aim, askForSensor } from "../lib/sensor";
 import { moonAt, moonPath } from "../lib/moon";
 import { passSentence } from "../lib/station";
 import { City, Forecast } from "../lib/types";
+
+const SkyFinder = lazy(() => import("./SkyFinder"));
 
 /** O que dá para ver no céu da cidade: a lua de hoje e a próxima passagem da Estação Espacial. */
 export function Tonight({ city, forecast, now }: { city: City; forecast: Forecast; now: number }) {
@@ -11,6 +15,7 @@ export function Tonight({ city, forecast, now }: { city: City; forecast: Forecas
     queryFn: ({ signal }) => fetchPasses(city, signal),
     staleTime: 3 * 3_600_000
   });
+  const [finding, setFinding] = useState<Aim>();
   const moon = moonAt(now);
   const next = passes?.find((pass) => Date.parse(pass.ends) > now);
 
@@ -45,6 +50,14 @@ export function Tonight({ city, forecast, now }: { city: City; forecast: Forecas
               : "Nenhuma passagem boa de ver nos próximos 5 dias."}
           </p>
         </div>
+      )}
+      <button type="button" className="more-button" onClick={() => void askForSensor().then(setFinding)}>
+        Aponte o celular para o céu
+      </button>
+      {finding && (
+        <Suspense fallback={null}>
+          <SkyFinder city={city} aim={finding} onClose={() => setFinding(undefined)} />
+        </Suspense>
       )}
     </section>
   );

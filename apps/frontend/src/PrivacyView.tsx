@@ -22,8 +22,16 @@ export default function PrivacyView() {
       </p>
       <h2>O que fica no seu aparelho</h2>
       <p>
-        A cidade escolhida, as favoritas e as últimas previsões e eventos, para o app abrir na hora. Para apagar, limpe
-        os dados do site no navegador.
+        A cidade escolhida, as favoritas, seu personagem e as últimas previsões e eventos, para o app abrir na hora. Para
+        apagar, limpe os dados do site no navegador. O movimento do aparelho, usado em “Aponte para o céu”, não sai dele.
+      </p>
+      <h2>Aparecer no globo e contar se chove</h2>
+      <p>
+        Você só aparece para outras pessoas se tocar em “Aparecer no globo”. Elas veem um ponto na região da cidade
+        escolhida no Clima, com precisão de uns 50 km, sem nome. O ponto some pouco depois de você fechar o app. Quem
+        está no globo pode mandar um aceno, e nada mais. Se você responder “Está chovendo aí?”, a resposta aparece no
+        mapa por 1 hora, com precisão de uns 10 km. Para isso, seu aparelho cria um código aleatório, que não diz quem
+        você é e não é mostrado a ninguém. Tudo fica só na memória do servidor e se apaga sozinho.
       </p>
       <h2>Notificações</h2>
       <p>
@@ -36,7 +44,7 @@ export default function PrivacyView() {
         A previsão vem do Open-Meteo e os nomes de lugares, do OpenStreetMap: eles recebem o ponto aproximado pelo nosso
         servidor, sem saber quem pediu. Na tela Mundo, seu navegador baixa o mapa direto do OpenFreeMap, que vê seu
         endereço de internet, como qualquer site que você visita. O mesmo vale para o RainViewer, se você ligar o radar de
-        chuva, para a NASA, se ligar o satélite, e para o YouTube ou a Windy, se abrir uma câmera ao vivo. Ao ouvir uma rádio ou ver um canal de TV, o som e a imagem vêm direto do endereço deles. Nenhum deles é
+        chuva, para a NASA, se ligar o satélite, para o YouTube ou a Windy, se abrir uma câmera ao vivo, e para a NOAA, se abrir a foto de uma boia. Ao ouvir uma rádio ou ver um canal de TV, o som e a imagem vêm direto do endereço deles. Nenhum deles é
         carregado antes disso.
       </p>
       <p>

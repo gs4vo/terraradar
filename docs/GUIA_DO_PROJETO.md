@@ -33,6 +33,13 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `GET /api/cameras/near?lat&lon` | Câmeras da Windy até 100 km de um ponto |
 | `GET /api/lightning?since` | Raios dos últimos 15 minutos nas Américas; só baixa do satélite enquanto alguém está olhando |
 | `GET /api/radios` | Rádios do mundo com lugar e endereço do som, poucas por região; o catálogo é refeito uma vez por dia |
+| `GET /api/radios/playing` | Músicas que as rádios mais ouvidas estão tocando; só pergunta às rádios enquanto alguém está olhando |
+| `GET /api/planet/buoys` | Boias da NOAA com foto recente, e o mar em volta |
+| `GET /api/planet/space` | Asteroides que passam perto nos próximos dias e meteoros que explodiram no ar |
+| `GET /api/planet/curiosity?country` | O que um país mais leu na Wikipédia |
+| `GET /api/ground`, `GET /api/ground/trace?station&since` | Sismógrafos ao vivo e o traço de um deles; só liga enquanto alguém está olhando |
+| `GET` e `PUT /api/people`, `POST /api/people/off`, `POST /api/people/wave` | Quem escolheu aparecer no globo, e os acenos |
+| `GET` e `PUT /api/people/rain`, `GET /api/people/rain/near?lat&lon` | Respostas de "Está chovendo aí?" da última hora |
 | `GET /api/cameras?tiles` | Câmeras do catálogo da Windy em blocos do mapa |
 | `GET /api/world/passes?lat&lon` | Próximas passagens visíveis da Estação Espacial em um lugar |
 | `GET /api/notifications/key`, `PUT /api/notifications`, `POST /api/notifications/off` | Ligar e desligar as notificações de um aparelho |
@@ -77,6 +84,12 @@ A cena:
 - **Tocar em qualquer lugar**: a ficha do lugar fica em `world/PlacePanel.tsx`; o que há por perto, em `lib/nearby.ts`.
 - **Vento**: busca em `modules/world/wind.ts` (backend); cores em `lib/wind.ts`; desenho em `world/WindLayer.ts`, que diminui os riscos em aparelhos lentos.
 - **Filme de 30 dias**: o que aparece em cada momento está em `lib/history.ts`; a barra, em `world/HistoryBar.tsx`.
+- **Oceano, tremores, asteroides, pessoas e virada do ano**: uma tela para cada em `world/live/`; os textos em `lib/planet.ts`. A virada aparece sozinha de 28 de dezembro a 1º de janeiro, com as cidades de `lib/newYear.ts`.
+- **Pessoas, acenos e respostas de chuva**: ficam só na memória do servidor (`modules/people`). Reiniciar apaga tudo, e com mais de um servidor cada um veria só os seus.
+- **Desenho ao fundo do Clima**: sorteado em `weather/useScenery.ts` entre os de `scene/scenery.ts`. Para um novo, acrescente o desenho em `scene/landscapes.ts` e o nome em `scene/scenery.ts`.
+- **Personagem**: desenho e opções em `scene/me.ts`; a tela em `weather/MeDialog.tsx`.
+- **Aponte para o céu**: contas em `lib/astro.ts`, sensor do aparelho em `lib/sensor.ts`, estrelas em `lib/stars.ts` e desenho em `weather/SkyFinder.tsx`.
+- **Modo quadro**: `weather/FrameFace.tsx`.
 - **Cores do mapa**: `world/mapStyle.ts`.
 
 ## Funcionamento sem internet

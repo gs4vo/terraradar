@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { navigate, pathOf, Route, useRoute } from "./lib/router";
 import PrivacyView from "./PrivacyView";
+import { Waves } from "./Waves";
 import WeatherView from "./weather/WeatherView";
 
 // O mapa pesa bem mais que o resto: só baixa para quem abre o Mundo.
@@ -39,6 +40,7 @@ export function App() {
         </div>
       )}
       {route === "privacidade" && <PrivacyView />}
+      <Waves />
       <nav className="tabs" aria-label="Telas">
         {(["clima", "mundo"] as const).map((target) => (
           <a

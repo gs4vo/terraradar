@@ -1,5 +1,6 @@
 import { HOURS_SHOWN, hourOf } from "../lib/forecast";
 import { moonAt, moonPath } from "../lib/moon";
+import { currentMe } from "../lib/me";
 import { clamp, prefersReducedMotion } from "../lib/math";
 import { Forecast } from "../lib/types";
 import { drawAmbient } from "./ambient";
@@ -301,7 +302,8 @@ export class SkyScene {
       sky,
       seconds,
       delta,
-      planes: !occasion.santa && !sky.storm
+      planes: !occasion.santa && !sky.storm,
+      me: currentMe()
     });
   }
 
@@ -346,7 +348,7 @@ export class SkyScene {
   }
 
   private dragStart(event: PointerEvent): void {
-    if (!this.geometry || (event.target as Element).closest("button, a, input")) return;
+    if (!this.geometry || (event.target as Element).closest("button, a, input, .frame-face")) return;
     this.drag = { x: event.clientX, y: event.clientY, time: this.time, moved: false };
   }
 

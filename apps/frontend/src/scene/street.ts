@@ -1,6 +1,7 @@
 import { clamp } from "../lib/math";
 import { Ctx, dot, stroke } from "./draw";
 import { LandscapeId, random } from "./landscapes";
+import { drawMe, Me } from "./me";
 import { mixColor, SkyState } from "./sky";
 
 /** Carros, ônibus, pessoas e aviões que andam sobre a curva de temperatura. */
@@ -37,6 +38,8 @@ export interface StreetFrame {
   seconds: number;
   delta: number;
   planes: boolean;
+  /** O personagem de quem usa o app, se foi criado. */
+  me?: Me;
 }
 
 const CAR_COLORS = ["#e8503a", "#f4f4f0", "#3f8fd6", "#ffc63d", "#9aa7b5", "#2fa58a", "#f08a4b"];
@@ -73,6 +76,9 @@ function sample(curve: Curve, hour: number): number {
 export class Street {
   private readonly walkers: Walker[];
   private readonly vehicles: Vehicle[];
+  /** O personagem e o carro de quem usa o app aparecem a qualquer hora. */
+  private readonly me: Agent = { x: 0.42, direction: 1, threshold: -1 };
+  private readonly myCar: Agent = { x: 0.1, direction: 1, threshold: -1 };
   private readonly shades = new Map<string, string>();
 
   constructor(width: number) {
@@ -138,12 +144,31 @@ export class Street {
         place(vehicle, lane === 1 ? 8 : 3, traffic, () => this.vehicle(g, vehicle, night, landscape));
       }
     }
+    const { me } = frame;
+    if (me) {
+      advance(this.myCar, 44);
+      place(this.myCar, 8, traffic, () => this.vehicle(g, { ...this.myCar, kind: "car", color: me.car }, night, landscape));
+    }
     for (const walker of this.walkers) {
       advance(walker, walker.speed * (walker.kind === "bike" ? 3.2 : walker.kind === "run" ? 2.4 : 1));
       if (walker.kind === "bike" && (sky.rain || sky.snow)) continue;
       place(walker, 14, crowd, () =>
         walker.kind === "bike" ? this.bike(g, walker, seconds, night) : this.person(g, walker, seconds, night, sky.rain)
       );
+    }
+    if (me) {
+      advance(this.me, 10);
+      place(this.me, 17, crowd, () => {
+        g.scale(1.45, 1.45);
+        drawMe(g, me, { seconds, direction: 1, wet: sky.rain, shade: (color) => this.shade(color, night) });
+        g.fillStyle = "#ffd257";
+        const top = (sky.rain ? -34 : -24) + Math.sin(seconds * 3);
+        g.beginPath();
+        g.moveTo(-3, top - 4);
+        g.lineTo(3, top - 4);
+        g.lineTo(0, top);
+        g.fill();
+      });
     }
   }
 
@@ -328,7 +353,7 @@ export class Street {
     const body = (color: string) => this.shade(color, sky.night * 0.6);
 
     g.save();
-    g.translate(direction > 0 ? travelled : width - travelled, Math.max(342, height * 0.52) - flight * 12);
+    g.translate(direction > 0 ? travelled : width - travelled, Math.min(Math.max(342, height * 0.52), height - 225) - flight * 12);
     g.scale(direction, 1);
     g.rotate(-0.05);
     if (sky.night < 0.5) {

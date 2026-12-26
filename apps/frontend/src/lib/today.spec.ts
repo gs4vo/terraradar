@@ -40,3 +40,12 @@ test("distância entre cidades", () => {
   const km = distanceKm({ latitude: -23.55, longitude: -46.63 }, { latitude: -22.91, longitude: -43.18 });
   assert.ok(Math.abs(km - 360) < 5);
 });
+
+test("o asteroide só entra quando passa nos próximos dois dias", () => {
+  const now = Date.parse("2026-12-26T21:00:00Z");
+  const rock = (hours: number) => ({ name: "2026 YP", time: new Date(now + hours * 3_600_000).toISOString(), km: 543_000, from: 3, to: 8, speedKmh: 30_000 });
+  const ids = (hours: number) => storiesOf({ events: [], city: { id: "x", name: "X", latitude: -10, longitude: -50 }, now, asteroids: [rock(hours)] }).map(({ id }) => id);
+  assert.ok(ids(13).includes("asteroid"));
+  assert.ok(!ids(-1).includes("asteroid"));
+  assert.ok(!ids(60).includes("asteroid"));
+});

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { fetchCamerasNear, fetchForecast } from "../lib/api";
+import { fetchCamerasNear, fetchCuriosity, fetchForecast } from "../lib/api";
 import { Camera, CAMERAS } from "../lib/cameras";
 import { eventsNear, nearby } from "../lib/nearby";
 import { radio, useRadio } from "../lib/radioPlayer";
@@ -40,6 +40,14 @@ export function PlacePanel({ place, city, now, events, radios, channels, onCamer
     queryFn: ({ signal }) => fetchCamerasNear(place, signal),
     staleTime: 10 * 60_000,
     enabled: !place.water
+  });
+  const country = city?.countryCode;
+  const { data: curiosity } = useQuery({
+    queryKey: ["curiosity", country],
+    queryFn: ({ signal }) => fetchCuriosity(country!, signal),
+    staleTime: 6 * 60 * 60_000,
+    retry: false,
+    enabled: country !== undefined && /^[A-Z]{2}$/.test(country)
   });
   const { station: current, status } = useRadio();
   const camera = useMemo(() => nearby(place, [...CAMERAS, ...(windy ?? [])])[0]?.camera, [place, windy]);
@@ -112,6 +120,22 @@ export function PlacePanel({ place, city, now, events, radios, channels, onCamer
           Hoje lá: mínima de {Math.round(today.min)}°, máxima de {Math.round(today.max)}°
           {today.sunrise && today.sunset ? `. O sol nasce às ${today.sunrise.slice(-5)} e se põe às ${today.sunset.slice(-5)}` : ""}.
         </p>
+      )}
+      {curiosity?.date && curiosity.articles.length > 0 && (
+        <section className="curiosity">
+          <h2>A curiosidade de lá</h2>
+          <p>{city?.country ? `${city.country}: o` : "O"} que mais leram na Wikipédia no dia {Number(curiosity.date.slice(8))}</p>
+          <ol>
+            {curiosity.articles.map(({ title, about, url }) => (
+              <li key={url}>
+                <a href={url} target="_blank" rel="noopener noreferrer">
+                  {title}
+                </a>
+                {about && <small>{about}</small>}
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
     </div>
   );

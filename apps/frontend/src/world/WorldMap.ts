@@ -75,6 +75,23 @@ export const TV = {
     '<path d="M4 8h16v10H4zM8.5 3.5L12 8l3.5-4.5M8 21h8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
 };
 
+const drawn = (path: string) => `<path d="${path}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+const CLINK = drawn("M7 4l1 7a3 3 0 0 0 5 0V4zM10 14v5M7 20h6M17 5l1 1M19 9h2M16 12l3 2");
+
+/** Os pontos que não são eventos, câmeras nem canais. */
+export const POINTS = {
+  buoy: { color: "#0b6f9c", symbol: drawn("M9 13l1.5-8h3L15 13M7 13h10l-1.5 4h-7zM3 20c2 0 2-1.5 4-1.5S9 20 12 20s2-1.5 5-1.5S19 20 21 20") },
+  ground: { color: "#4d6a3f", symbol: drawn("M3 12h4l2-4 3 9 2.5-7 1.5 2H21") },
+  shaking: { color: "#d8402f", symbol: drawn("M3 12h3l2-7 4 15 3-12 2 4h4") },
+  person: { color: "#e07a12", symbol: '<circle cx="12" cy="8" r="4" fill="#fff"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0z" fill="#fff"/>' },
+  meteor: { color: "#6a3fd0", symbol: `<circle cx="8.5" cy="15.5" r="4.5" fill="#fff"/>${drawn("M13 10l7-7M15.5 14l4-4M10 8.5l4-4")}` },
+  party: { color: "#c9820a", symbol: CLINK },
+  waiting: { color: "#59658c", symbol: drawn("M12 7v5l3.5 2M12 3.5a8.5 8.5 0 1 0 .01 0") },
+  wet: { color: "#1f78d1", symbol: '<path d="M12 3.5s6.5 7 6.5 11.200a6.5 6.5 0 0 1-13 0C5.5 10.5 12 3.5 12 3.5z" fill="#fff"/>' },
+  dry: { color: "#d99400", symbol: `<circle cx="12" cy="12" r="4.5" fill="#fff"/>${drawn("M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.5 5.5l1.300 1.300M17.200 17.200l1.300 1.300M18.5 5.5l-1.300 1.300M6.800 17.200l-1.300 1.300")}` }
+};
+export type PointKind = keyof typeof POINTS;
+
 const closed = (ring: Array<[number, number]>) => [...ring, ring[0]!];
 const collection = (features: Feature[]): FeatureCollection => ({ type: "FeatureCollection", features });
 const point = (event: WorldEvent, properties: Record<string, unknown>): Feature => ({
@@ -116,6 +133,8 @@ export class WorldMap {
   private rippling = false;
   private cameras?: Camera[];
   private camera?: Camera;
+  /** Pontos que se juntam aos eventos, sem tomar o lugar deles. */
+  private extras: Camera[] = [];
   private radios?: RadioStation[];
   private playing?: string;
   private lightning = false;
@@ -251,6 +270,12 @@ export class WorldMap {
   setCameras(cameras?: Camera[], selected?: Camera): void {
     this.cameras = cameras;
     this.camera = selected;
+    this.paint();
+  }
+
+  setExtras(extras: Camera[]): void {
+    if (extras.length === 0 && this.extras.length === 0) return;
+    this.extras = extras;
     this.paint();
   }
 
@@ -589,6 +614,7 @@ export class WorldMap {
     );
     // Uma câmera aberta a partir de um evento aparece junto com ele.
     if (this.camera) features.push(cameraPoint(this.camera));
+    features.push(...this.extras.map(cameraPoint));
     this.source("events")?.setData(collection(features));
     this.source("alerts")?.setData(
       collection(
@@ -721,8 +747,8 @@ export class WorldMap {
 
   private async addIcons(): Promise<void> {
     await Promise.all(
-      [...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const), ...(["station", "camera", "tv"] as const)].map(async (kind) => {
-        const { color, symbol } = kind === "station" ? STATION : kind === "camera" ? CAMERA : kind === "tv" ? TV : KINDS[kind];
+      [...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const), ...(["station", "camera", "tv"] as const), ...(Object.keys(POINTS) as PointKind[])].map(async (kind) => {
+        const { color, symbol } = kind === "station" ? STATION : kind === "camera" ? CAMERA : kind === "tv" ? TV : kind in POINTS ? POINTS[kind as PointKind] : KINDS[kind as keyof typeof KINDS];
         const image = new Image(72, 72);
         image.src = `data:image/svg+xml,${encodeURIComponent(
           `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="${color}" stroke="#fff" stroke-width="2.5"/><g transform="translate(6 6)">${symbol}</g></svg>`

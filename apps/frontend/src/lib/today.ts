@@ -1,5 +1,6 @@
 import { LEVEL_NAMES } from "./alerts";
 import { moonAt } from "./moon";
+import { Asteroid, farText, moonText, sizeText, whenText } from "./planet";
 import { passSentence } from "./station";
 import { City, Forecast, SkySnapshot, StationPass, WorldEvent } from "./types";
 import { ago, ALERT_COLORS, isActive, KINDS, magnitudeText, quakeColor } from "./worldEvents";
@@ -27,6 +28,7 @@ interface Input {
   now: number;
   sky?: SkySnapshot;
   passes?: StationPass[];
+  asteroids?: Asteroid[];
   /** Previsão da cidade, se já estiver no aparelho: dá o fuso e as nuvens. */
   forecast?: Pick<Forecast, "utcOffsetSeconds" | "hours">;
 }
@@ -41,10 +43,11 @@ export function distanceKm(a: Pick<City, "latitude" | "longitude">, b: Pick<City
 const count = (total: number, one: string, many: string) => `${total.toLocaleString("pt-BR")} ${total === 1 ? one : many}`;
 const GLOBE = '<circle cx="12" cy="12" r="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18" fill="none" stroke="#fff" stroke-width="2"/>';
 const MOON = '<path d="M19 14.5A8 8 0 0 1 9.5 5 8 8 0 1 0 19 14.5z" fill="#fff"/>';
+const ROCK = '<circle cx="8.5" cy="15.5" r="4.5" fill="#fff"/><path d="M13 10l7-7M15.5 14l4-4M10 8.5l4-4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>';
 const PIN = '<path d="M12 21s7-6.5 7-12A7 7 0 0 0 5 9c0 5.5 7 12 7 12z" fill="#fff"/>';
 
 /** O dia da Terra em poucos cartões, montados só com os dados que o app já tem. */
-export function storiesOf({ events, city, now, sky, passes, forecast }: Input): Story[] {
+export function storiesOf({ events, city, now, sky, passes, forecast, asteroids }: Input): Story[] {
   const of = (kind: WorldEvent["kind"]) => events.filter((event) => event.kind === kind);
   const recent = (event: WorldEvent, days: number) => now - Date.parse(event.time) <= days * DAY;
   const about = (event: WorldEvent, kicker: string, text: string, title = event.title): Story => ({
@@ -167,6 +170,19 @@ export function storiesOf({ events, city, now, sky, passes, forecast }: Input): 
       color: "#1c8f62",
       symbol: MOON,
       place: { longitude: -60, latitude: 66, zoom: 1.8 }
+    });
+  }
+
+  const rock = asteroids?.find(({ time }) => Date.parse(time) > now && Date.parse(time) - now < 2 * DAY);
+  if (rock) {
+    stories.push({
+      id: "asteroid",
+      kicker: "Pedra do espaço",
+      title: `Um asteroide passa ${whenText(Date.parse(rock.time), now)}`,
+      text: `Ele passa a ${farText(rock.km)}, ${moonText(rock.km)}. ${sizeText(rock)}. Não vai bater na Terra.`,
+      color: "#6a3fd0",
+      symbol: ROCK,
+      place: "world"
     });
   }
 

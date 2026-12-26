@@ -4,7 +4,9 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { dayLabel, HOURS_SHOWN, hourOf, rainSentence } from "../lib/forecast";
 import { City, Forecast } from "../lib/types";
 import { describe } from "../lib/weatherCode";
-import { pickLandscape } from "../scene/landscapes";
+import { LandscapeId } from "../scene/landscapes";
+import { SCENERY } from "../scene/scenery";
+import { FrameFace } from "./FrameFace";
 import { skyAt } from "../scene/sky";
 import { Place, SkyScene } from "../scene/SkyScene";
 
@@ -22,6 +24,10 @@ interface Props {
   city: City;
   forecast: Forecast | null;
   status: string;
+  scenery: LandscapeId;
+  /** Tela cheia, só com o relógio e o tempo. */
+  framed: boolean;
+  onLeaveFrame: () => void;
   onOpenCities: () => void;
   rootRef: React.RefObject<HTMLElement | null>;
   ambientRef: React.RefObject<HTMLCanvasElement | null>;
@@ -31,7 +37,7 @@ const placeOf = (city: City): Place => ({ inBrazil: city.countryCode === "BR", s
 
 /** O cabeçalho vivo: o céu arrastável e a leitura da hora escolhida. */
 export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
-  { city, forecast, status, onOpenCities, rootRef, ambientRef },
+  { city, forecast, status, scenery, framed, onLeaveFrame, onOpenCities, rootRef, ambientRef },
   handle
 ) {
   const skyRef = useRef<HTMLElement>(null);
@@ -79,9 +85,13 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
   useEffect(() => {
     forecastRef.current = forecast;
     if (!forecast) return;
-    sceneRef.current?.setForecast(forecast, pickLandscape(city, forecast), placeOf(city), shownCity.current !== city.id);
+    sceneRef.current?.setForecast(forecast, scenery, placeOf(city), shownCity.current !== city.id);
     shownCity.current = city.id;
-  }, [city, forecast]);
+  }, [city, forecast, scenery]);
+
+  useEffect(() => {
+    if (framed) sceneRef.current?.goTo(0, 1);
+  }, [framed]);
 
   useImperativeHandle(handle, () => ({ goTo: (hour) => sceneRef.current?.goTo(hour, 900) }), []);
 
@@ -114,7 +124,8 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
         aria-label="Hora da previsão"
         aria-valuetext={`${when}, ${reading.temperature}°, ${condition}`}
       />
-      <div className="wrap">
+      {framed && <FrameFace city={city} forecast={forecast} onLeave={onLeaveFrame} />}
+      <div className="wrap" hidden={framed}>
         <div className="sky-bar">
           <h1>
             <button type="button" className="city-button" onClick={onOpenCities} aria-haspopup="dialog">
@@ -167,7 +178,7 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
             <p className="temperature">{isNow ? Math.round(forecast.now.temperature) : reading.temperature}°</p>
             <p className="condition">{condition}</p>
             <p className="sentence">{sentence}</p>
-            {!touched && <p className="hint">Arraste o céu para os lados</p>}
+            <p className="hint">{touched ? `O desenho de hoje é ${SCENERY[scenery]}` : "Arraste o céu para os lados"}</p>
           </>
         ) : (
           <p className="condition loading" role="status">
@@ -180,7 +191,7 @@ export const Landscape = forwardRef<LandscapeHandle, Props>(function Landscape(
           title="Compartilhar o tempo"
           alt={`${sharing.text.city}, ${sharing.text.temperature}, ${sharing.text.condition}`}
           waiting="Fotografando o céu…"
-          make={() => postcard(forecast, pickLandscape(city, forecast), placeOf(city), sharing.hour, sharing.text)}
+          make={() => postcard(forecast, scenery, placeOf(city), sharing.hour, sharing.text)}
           onClose={() => setSharing(undefined)}
         />
       )}

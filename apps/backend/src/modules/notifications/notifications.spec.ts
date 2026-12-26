@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { mock } from "node:test";
 import { ConfigService } from "@nestjs/config";
 import { AlertsService } from "../alerts/alerts.service";
 import { AlertWithArea } from "../alerts/alerts.types";
@@ -16,6 +16,8 @@ import { SubscriptionsStore } from "./subscriptions.store";
 
 const BRASILIA = -10_800;
 const at = (local: string) => Date.parse(`${local}:00-03:00`);
+// Os avisos de exemplo têm data: o relógio dos testes fica parado antes de eles vencerem.
+mock.timers.enable({ apis: ["Date"], now: at("2026-12-24T02:00") });
 const forecast = (chances: Record<number, number>) =>
   ({
     utcOffsetSeconds: BRASILIA,

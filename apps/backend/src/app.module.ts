@@ -9,8 +9,11 @@ import { AlertsModule } from "./modules/alerts/alerts.module";
 import { CamerasModule } from "./modules/cameras/cameras.module";
 import { CitiesModule } from "./modules/cities/cities.module";
 import { ForecastModule } from "./modules/forecast/forecast.module";
+import { GroundModule } from "./modules/ground/ground.module";
 import { LightningModule } from "./modules/lightning/lightning.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { PeopleModule } from "./modules/people/people.module";
+import { PlanetModule } from "./modules/planet/planet.module";
 import { RadiosModule } from "./modules/radios/radios.module";
 import { WorldModule } from "./modules/world/world.module";
 
@@ -31,6 +34,9 @@ import { WorldModule } from "./modules/world/world.module";
     CamerasModule,
     RadiosModule,
     LightningModule,
+    PlanetModule,
+    GroundModule,
+    PeopleModule,
     NotificationsModule
   ],
   controllers: [AppController],

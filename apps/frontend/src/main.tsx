@@ -8,6 +8,7 @@ import "./styles/weather.css";
 import "./styles/alerts.css";
 import "./styles/world.css";
 import "./styles/extras.css";
+import "./styles/scenery.css";
 
 const RELOADED_AT = "terraradar:reloaded-at";
 

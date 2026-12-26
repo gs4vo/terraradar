@@ -19,7 +19,7 @@ export interface Camera {
   /** Hora da última foto, nas câmeras que não são vídeo. */
   updatedAt?: string;
   /** Desenho no mapa, quando não é uma câmera. */
-  icon?: "tv";
+  icon?: "tv" | "buoy" | "ground" | "shaking" | "person" | "meteor" | "party" | "waiting" | "wet" | "dry";
 }
 
 export type CameraFilter = "all" | "sun" | "BR" | CameraKind;

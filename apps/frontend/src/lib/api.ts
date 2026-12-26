@@ -1,5 +1,6 @@
 import { Camera } from "./cameras";
 import { LightningResponse } from "./lightning";
+import { Buoy, Curiosity, GroundStation, GroundTrace, Person, RainReport, Song, SpaceRocks } from "./planet";
 import { RadioStation } from "./radios";
 import { WorldHistory } from "./history";
 import { DisasterShape } from "./shapes";
@@ -50,10 +51,13 @@ export interface PushSubscriptionBody {
   waves: boolean;
 }
 
-async function post(path: string, method: "PUT" | "POST", body: unknown): Promise<void> {
+async function send(path: string, method: "PUT" | "POST", body: unknown): Promise<Response> {
   const response = await fetch(BASE + path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!response.ok) throw new Error(`A API respondeu ${response.status}`);
+  return response;
 }
+const post = async (path: string, method: "PUT" | "POST", body: unknown): Promise<void> => void (await send(path, method, body));
+const ask = async <T>(path: string, method: "PUT" | "POST", body: unknown) => (await (await send(path, method, body)).json()) as T;
 
 export const saveSubscription = ({ city, ...body }: PushSubscriptionBody) =>
   post("/notifications", "PUT", {
@@ -91,3 +95,34 @@ export const fetchShapes = (signal?: AbortSignal) => get<DisasterShape[]>("/worl
 export const fetchWind = (signal?: AbortSignal) => get<WindField>("/world/wind", {}, signal);
 
 export const fetchHistory = (signal?: AbortSignal) => get<WorldHistory>("/world/history", {}, signal);
+
+export const fetchBuoys = (signal?: AbortSignal) => get<Buoy[]>("/planet/buoys", {}, signal);
+
+export const fetchSpace = (signal?: AbortSignal) => get<SpaceRocks>("/planet/space", {}, signal);
+
+export const fetchCuriosity = (country: string, signal?: AbortSignal) => get<Curiosity>("/planet/curiosity", { country }, signal);
+
+export const fetchSongs = (signal?: AbortSignal) => get<Song[]>("/radios/playing", {}, signal);
+
+export const fetchGround = (signal?: AbortSignal) => get<{ now: number; stations: GroundStation[] }>("/ground", {}, signal);
+
+export const fetchTrace = (station: string, since: number, signal?: AbortSignal) => get<GroundTrace>("/ground/trace", { station, since }, signal);
+
+export const fetchPeople = (signal?: AbortSignal) => get<{ people: Person[] }>("/people", {}, signal);
+
+/** Cerca de 50 km: o bastante para um ponto no globo. */
+const roughly = ({ latitude, longitude }: Place) => ({ latitude: Math.round(latitude * 2) / 2, longitude: Math.round(longitude * 2) / 2 });
+
+export const arrive = (token: string, city: Place) => ask<{ you: string; people: Person[]; waves: Person[] }>("/people", "PUT", { token, ...roughly(city) });
+
+export const leavePeople = (token: string) => post("/people/off", "POST", { token });
+
+export const waveTo = (token: string, to: string) => ask<{ sent: boolean }>("/people/wave", "POST", { token, to });
+
+export const fetchRainReports = (signal?: AbortSignal) => get<RainReport[]>("/people/rain", {}, signal);
+
+export const fetchRainNear = (city: Place, signal?: AbortSignal) =>
+  get<{ yes: number; no: number }>("/people/rain/near", { lat: Number(city.latitude.toFixed(1)), lon: Number(city.longitude.toFixed(1)) }, signal);
+
+export const tellRain = (token: string, city: Place, raining: boolean) =>
+  ask<{ yes: number; no: number }>("/people/rain", "PUT", { token, latitude: Number(city.latitude.toFixed(1)), longitude: Number(city.longitude.toFixed(1)), raining });

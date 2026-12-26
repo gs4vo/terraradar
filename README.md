@@ -72,6 +72,12 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | TV do mundo | Sinal aberto das próprias emissoras (o endereço sai do domínio delas ou é o que o site oficial toca), em `apps/frontend/src/lib/tv.json`; `npm run tv` confere quais estão no ar |
 | Rádios do mundo | [Radio Browser](https://www.radio-browser.info/) (domínio público) |
 | Câmeras do mundo inteiro | [Windy Webcams](https://api.windy.com/webcams): a chave grátis já vem no código; `WINDY_API_KEY` troca por outra |
+| Fotos e medições das boias no oceano | [NOAA NDBC](https://www.ndbc.noaa.gov/) |
+| Asteroides e meteoros | [NASA JPL](https://ssd-api.jpl.nasa.gov/) |
+| O mais lido em cada país | [Wikipédia e Wikimedia](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) |
+| Sismógrafos ao vivo | [GEOFON](https://geofon.gfz.de/) (precisa de saída TCP na porta 18000) e [EarthScope](https://www.earthscope.org/) |
+| O que as rádios estão tocando | O próprio sinal de cada rádio |
+| Norte verdadeiro na bússola | Modelo magnético mundial da NOAA, pelo pacote `geomagnetism` |
 | Radar de chuva | [RainViewer](https://www.rainviewer.com/): gratuito para sites pequenos e sem fins comerciais, com crédito |
 | Nome da cidade pela localização | Nominatim / OpenStreetMap |
 | Terremotos | USGS |

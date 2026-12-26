@@ -1,0 +1,246 @@
+/* Está chovendo aí? */
+.rain-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: #ffffff1c;
+}
+.rain-ask p {
+  flex: 1 1 220px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.rain-ask b,
+.scenery b {
+  display: block;
+  font-size: 17px;
+}
+.rain-ask div {
+  display: flex;
+  gap: 8px;
+}
+@media (min-width: 820px) {
+  .rain-ask {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Sua paisagem */
+.scenery-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+.scenery-row p {
+  flex: 1;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.scenery-row .pill {
+  flex: none;
+}
+.me-picture {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border-radius: 16px;
+  background: linear-gradient(#7cc4ee, #d9eef7 88%, #6b7a86 88%);
+}
+.me-dialog .city-dialog-content {
+  height: min(700px, calc(100dvh - 32px));
+  padding-bottom: 18px;
+}
+.me-dialog .me-picture {
+  width: 100%;
+  height: 132px;
+  margin-top: 6px;
+  border-radius: 18px;
+}
+.me-options {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 8px -20px 0;
+  padding: 0 20px 8px;
+}
+.me-options fieldset {
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+.me-options legend {
+  padding: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.swatches,
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatches button {
+  width: 44px;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+.swatches [aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.kinds button {
+  padding: 0 16px;
+  border-radius: 22px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-weight: 600;
+}
+.kinds [aria-pressed="true"] {
+  background: var(--yellow);
+  color: #1b1d4a;
+}
+
+/* Modo quadro */
+.weather.framed .sky {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  height: 100dvh;
+  cursor: default;
+}
+.weather.framed > :not(.sky) {
+  display: none;
+}
+body:has(.weather.framed:not([hidden])) .tabs {
+  display: none;
+}
+/* As letras são grandes e brancas: nuvens fortes atrás delas atrapalham. */
+.weather.framed [data-part="clouds"] {
+  opacity: 0.25;
+}
+.frame-face {
+  position: absolute;
+  inset: 0;
+  padding: calc(18px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) 0 calc(28px + env(safe-area-inset-left));
+}
+.frame-leave {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(18px + env(safe-area-inset-right));
+  padding: 0 16px;
+  border-radius: 22px;
+  background: #ffffff24;
+  font-size: 15px;
+  font-weight: 600;
+}
+.frame-clock {
+  margin-top: 40px;
+  font-size: clamp(84px, min(26vw, 40vh), 300px);
+  line-height: 0.95;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.frame-date {
+  margin-top: 6px;
+  font-size: clamp(18px, 3.4vh, 30px);
+}
+.frame-weather {
+  margin-top: 14px;
+  font-size: clamp(20px, 4vh, 36px);
+  line-height: 1.25;
+  font-weight: 600;
+}
+.frame-rain {
+  max-width: 34ch;
+  margin-top: 4px;
+  font-size: clamp(16px, 2.6vh, 22px);
+}
+@media (orientation: landscape) {
+  .frame-clock {
+    margin-top: 0;
+  }
+}
+/* Celular deitado: só cabe o essencial acima da rua. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .frame-face {
+    padding-top: 10px;
+  }
+  .frame-clock {
+    font-size: 29vh;
+  }
+  .frame-date {
+    margin-top: 0;
+    font-size: 16px;
+  }
+  .frame-weather {
+    margin-top: 0;
+    font-size: 18px;
+  }
+  .frame-rain {
+    display: none;
+  }
+}
+
+/* Aponte para o céu */
+.sky-finder {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #10133a;
+  color: #fff;
+}
+.sky-finder canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.sky-finder header,
+.sky-finder footer {
+  position: absolute;
+  inset-inline: 0;
+  padding: 14px 18px;
+  pointer-events: none;
+}
+.sky-finder button {
+  pointer-events: auto;
+}
+.sky-finder header {
+  top: env(safe-area-inset-top);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-shadow: 0 1px 4px #0008;
+}
+.sky-finder .pill {
+  flex: none;
+  text-shadow: none;
+}
+.sky-finder footer {
+  bottom: 0;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  background: #0b1f2bd9;
+}
+.sky-finder footer b {
+  display: block;
+  font-size: 20px;
+}
+.sky-finder .sun-warning {
+  font-weight: 600;
+  color: var(--yellow);
+}
+.sky-finder .kinds {
+  margin-top: 12px;
+}

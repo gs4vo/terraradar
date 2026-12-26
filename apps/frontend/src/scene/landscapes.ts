@@ -1,4 +1,3 @@
-import { City } from "../lib/types";
 
 /**
  * Paisagens em SVG com 400 unidades de largura e o chão em y = 0 (para cima é negativo).
@@ -24,38 +23,7 @@ export type LandscapeId =
   | "serra"
   | "interior";
 
-const LANDMARKS: Array<[LandscapeId, number, number]> = [
-  ["sao-paulo", -23.55, -46.63],
-  ["rio", -22.91, -43.2],
-  ["brasilia", -15.79, -47.9],
-  ["salvador", -12.97, -38.48],
-  ["fortaleza", -3.74, -38.53],
-  ["belo-horizonte", -19.92, -43.94],
-  ["manaus", -3.1, -60.02],
-  ["curitiba", -25.43, -49.27],
-  ["recife", -8.05, -34.9],
-  ["porto-alegre", -30.03, -51.2],
-  ["florianopolis", -27.6, -48.52]
-];
-
-export function pickLandscape(city: City, place: { coastal: boolean; elevation: number }): LandscapeId {
-  const landmark = LANDMARKS.find(
-    ([, latitude, longitude]) => Math.hypot(city.latitude - latitude, city.longitude - longitude) < 0.16
-  );
-  if (landmark) return landmark[0];
-
-  const population = city.population ?? 0;
-  if (place.coastal) {
-    const big = population >= 700_000;
-    // Palmeira só onde faz calor.
-    if (Math.abs(city.latitude) > 36) return big ? "metropole-porto" : "porto";
-    return big ? "metropole-praia" : "praia";
-  }
-  if (population >= 350_000) return "metropole";
-  return place.elevation >= 800 ? "serra" : "interior";
-}
-
-/** Gerador com semente: a mesma cidade sempre tem o mesmo desenho. */
+/** Gerador com semente: o mesmo desenho sai sempre igual. */
 export function random(seed: number): () => number {
   let state = seed;
   return () => (state = (state * 16807) % 2147483647) / 2147483647;
