@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
 
-export type Route = "clima" | "mundo" | "privacidade";
+export type Route = "clima" | "mundo" | "noticias" | "privacidade";
 
-const PATHS: Record<Route, string> = { clima: "/", mundo: "/mundo", privacidade: "/privacidade" };
+const PATHS: Record<Route, string> = { clima: "/", mundo: "/mundo", noticias: "/noticias", privacidade: "/privacidade" };
 
 const readRoute = (): Route => {
   const path = location.pathname.replace(/\/+$/, "");
-  return path === PATHS.mundo ? "mundo" : path === PATHS.privacidade ? "privacidade" : "clima";
+  return (Object.keys(PATHS) as Route[]).find((route) => PATHS[route] === path) ?? "clima";
 };
 
 const subscribe = (notify: () => void) => {

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ErrorBoundary } from "./ErrorBoundary";
+import NewsView from "./news/NewsView";
 import { navigate, pathOf, Route, useRoute } from "./lib/router";
 import PrivacyView from "./PrivacyView";
 import { Waves } from "./Waves";
@@ -8,9 +9,12 @@ import WeatherView from "./weather/WeatherView";
 // O mapa pesa bem mais que o resto: só baixa para quem abre o Mundo.
 const WorldView = lazy(() => import("./world/WorldView"));
 
+const TABS = { clima: "Clima", mundo: "Mundo", noticias: "Notícias" } as const;
+
 const TITLES: Record<Route, string> = {
   clima: "Terra Radar: clima e previsão",
   mundo: "Terra Radar: o mundo agora",
+  noticias: "Terra Radar: notícias do mundo",
   privacidade: "Terra Radar: privacidade"
 };
 
@@ -18,6 +22,8 @@ export function App() {
   const route = useRoute();
   const [worldOpened, setWorldOpened] = useState(route === "mundo");
   if (route === "mundo" && !worldOpened) setWorldOpened(true);
+  const [newsOpened, setNewsOpened] = useState(route === "noticias");
+  if (route === "noticias" && !newsOpened) setNewsOpened(true);
 
   useEffect(() => {
     document.title = TITLES[route];
@@ -26,7 +32,7 @@ export function App() {
     }
   }, [route]);
 
-  // As duas telas ficam montadas: trocar de aba não perde a posição nem recarrega nada.
+  // As telas ficam montadas: trocar de aba não perde a posição nem recarrega nada.
   return (
     <>
       <WeatherView hidden={route !== "clima"} />
@@ -39,10 +45,15 @@ export function App() {
           </ErrorBoundary>
         </div>
       )}
+      {newsOpened && (
+        <ErrorBoundary>
+          <NewsView hidden={route !== "noticias"} />
+        </ErrorBoundary>
+      )}
       {route === "privacidade" && <PrivacyView />}
       <Waves />
       <nav className="tabs" aria-label="Telas">
-        {(["clima", "mundo"] as const).map((target) => (
+        {(["clima", "mundo", "noticias"] as const).map((target) => (
           <a
             key={target}
             href={pathOf(target)}
@@ -53,7 +64,7 @@ export function App() {
               navigate(target);
             }}
           >
-            {target === "clima" ? "Clima" : "Mundo"}
+            {TABS[target]}
           </a>
         ))}
       </nav>

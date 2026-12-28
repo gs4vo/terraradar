@@ -11,6 +11,7 @@ import { CitiesModule } from "./modules/cities/cities.module";
 import { ForecastModule } from "./modules/forecast/forecast.module";
 import { GroundModule } from "./modules/ground/ground.module";
 import { LightningModule } from "./modules/lightning/lightning.module";
+import { NewsModule } from "./modules/news/news.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { PeopleModule } from "./modules/people/people.module";
 import { PlanetModule } from "./modules/planet/planet.module";
@@ -37,6 +38,7 @@ import { WorldModule } from "./modules/world/world.module";
     PlanetModule,
     GroundModule,
     PeopleModule,
+    NewsModule,
     NotificationsModule
   ],
   controllers: [AppController],

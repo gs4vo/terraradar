@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Terra Radar",
   "short_name": "Terra Radar",
-  "description": "Clima, previsão e o que está acontecendo no mundo agora.",
+  "description": "Clima, mundo ao vivo e notícias do mundo inteiro em português.",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",
@@ -14,5 +14,5 @@
     { "src": "/icon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "shortcuts": [{ "name": "O mundo agora", "url": "/mundo" }]
+  "shortcuts": [{ "name": "O mundo agora", "url": "/mundo" }, { "name": "Notícias", "url": "/noticias" }]
 }

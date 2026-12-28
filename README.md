@@ -4,6 +4,7 @@ Clima e previsão para usar no celular, com um mapa do que está acontecendo no 
 
 - **Clima**: a previsão das próximas 24 horas é uma paisagem viva. O relevo é a temperatura, o céu muda com a hora e com o tempo, e dá para arrastar para ver mais tarde. Abaixo, os próximos 7 dias, a melhor hora para correr, estender roupa ou ir à praia, e os detalhes de hoje.
 - **Mundo**: globo com terremotos, ciclones, vulcões e incêndios, dia e noite em tempo real, placas tectônicas e zoom até a rua.
+- **Notícias**: uma notícia por tela, de jornais do mundo inteiro e em português, com filtros, busca, o que cada jornal contou e o link para a matéria.
 
 O app pode ser instalado na tela inicial, abre com os últimos dados mesmo sem internet e não tem cadastro nem rastreadores.
 
@@ -83,8 +84,12 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Terremotos | USGS |
 | Ciclones, vulcões e incêndios | NASA EONET |
 | Mapa | OpenFreeMap, OpenMapTiles e OpenStreetMap |
+| Notícias | RSS de quase 50 jornais, listados em `apps/backend/src/modules/news/sources.ts`: título, resumo, foto com crédito e link. Só a Agência Brasil, que permite republicar, aparece inteira |
+| Tradução das notícias | [Bergamot](https://github.com/browsermt/bergamot-translator) com os modelos do Firefox (MPL 2.0), no próprio servidor |
 | Placas tectônicas | Peter Bird (2003), Hugo Ahlenius e Nordpil (ODC-By) |
 
 O uso gratuito do Open-Meteo é só para projetos **não comerciais**. Se o site passar a ter anúncios ou assinatura, é preciso contratar um plano deles.
+
+A tradução é gratuita e não usa nenhum serviço externo. Na primeira vez, o servidor baixa cerca de 450 MB de modelos para a pasta de dados e usa até 1,2 GB de memória enquanto traduz. Mantenha essa pasta entre as atualizações.
 
 Como o código está organizado: [docs/GUIA_DO_PROJETO.md](docs/GUIA_DO_PROJETO.md).

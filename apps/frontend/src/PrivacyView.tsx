@@ -22,7 +22,7 @@ export default function PrivacyView() {
       </p>
       <h2>O que fica no seu aparelho</h2>
       <p>
-        A cidade escolhida, as favoritas, seu personagem e as últimas previsões e eventos, para o app abrir na hora. Para
+        A cidade escolhida, as favoritas, seu personagem, as notícias salvas e já vistas e as últimas previsões e eventos, para o app abrir na hora. Para
         apagar, limpe os dados do site no navegador. O movimento do aparelho, usado em “Aponte para o céu”, não sai dele.
       </p>
       <h2>Aparecer no globo e contar se chove</h2>
@@ -46,6 +46,10 @@ export default function PrivacyView() {
         endereço de internet, como qualquer site que você visita. O mesmo vale para o RainViewer, se você ligar o radar de
         chuva, para a NASA, se ligar o satélite, para o YouTube ou a Windy, se abrir uma câmera ao vivo, e para a NOAA, se abrir a foto de uma boia. Ao ouvir uma rádio ou ver um canal de TV, o som e a imagem vêm direto do endereço deles. Nenhum deles é
         carregado antes disso.
+      </p>
+      <p>
+        Em Notícias, os textos vêm do nosso servidor, que também faz a tradução. As fotos vêm direto do site de cada
+        jornal, que vê seu endereço de internet, mas não recebe de nós o que você leu, salvou ou buscou.
       </p>
       <p>
         Como todo servidor, o nosso pode manter por um tempo registros técnicos de acesso, usados apenas para segurança e

@@ -43,12 +43,15 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `GET /api/cameras?tiles` | Câmeras do catálogo da Windy em blocos do mapa |
 | `GET /api/world/passes?lat&lon` | Próximas passagens visíveis da Estação Espacial em um lugar |
 | `GET /api/notifications/key`, `PUT /api/notifications`, `POST /api/notifications/off` | Ligar e desligar as notificações de um aparelho |
+| `GET /api/news` | Até 150 notícias já em português, com o que cada jornal contou |
 | `GET /api/health` | Se o servidor está de pé |
 
 - **Resposta rápida**: `common/cache/cache.service.ts` devolve o que tem guardado e atualiza por trás. Pedidos iguais ao mesmo tempo viram uma consulta só.
 - **Mundo**: `modules/world/world.service.ts` busca os eventos de 2 em 2 minutos (tsunamis) até de hora em hora (enchentes e secas), com ou sem visitantes. Se uma fonte cai, os últimos dados bons dela continuam no ar.
 - **Queimadas controladas** ficam de fora dos incêndios (`eonet.provider.ts`).
 - **Textos em português** dos lugares: `modules/world/translate.ts`.
+- **Notícias**: `modules/news/news.service.ts` lê os jornais de `sources.ts` a cada 10 minutos, junta o mesmo fato (`stories.ts`), decide lugar e assunto (`classify.ts`) e guarda tudo em `news.json`, na pasta de dados.
+- **Tradução das notícias**: `modules/news/translator.ts` roda os modelos do Firefox em uma thread separada, um idioma por vez, sempre passando pelo inglês. Erros que se repetem são corrigidos em `wording.ts`.
 - **Limite de acessos**: 120 por minuto por visitante. Depende de o Nginx repassar o IP com `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Sem isso o limite não é aplicado, para não bloquear todo mundo junto.
 - **Localização**: o ponto chega arredondado para cerca de 1 km e não é ligado a ninguém.
 
@@ -60,6 +63,7 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `scene/` | A paisagem viva |
 | `weather/` | Tela Clima e escolha da cidade |
 | `world/` | Tela Mundo. Só é baixada por quem abre |
+| `news/` | Tela Notícias |
 | `styles/` | CSS |
 
 A cena:
@@ -78,6 +82,7 @@ A cena:
 - **Ícones**: em `apps/frontend/public`. `icon-*.png` é a arte do app, `icon.svg` é a versão simples da aba do navegador e `badge.png` é o ícone branco das notificações. Ao trocar algum, aumente o `?v=` em `index.html`, `manifest.webmanifest` e `sw.js`.
 - **Imagem que aparece ao compartilhar o link**: `apps/frontend/public/preview.jpg` (1200 x 630).
 - **Novo tipo de evento no mapa**: acrescente a fonte em `modules/world` (backend) e o nome, a cor e o ícone em `KINDS` (`lib/worldEvents.ts`). O filtro aparece sozinho no painel quando houver algum.
+- **Novo jornal**: uma linha em `modules/news/sources.ts` (backend). Só use `republish` com quem permite republicar a matéria inteira.
 - **Quando notificar**: horários e gravidade mínima estão no começo de `modules/notifications/notifications.service.ts`; os textos, em `messages.ts`.
 - **Cartões de "A Terra hoje"**: textos e ordem em `lib/today.ts`; a tela, em `world/Stories.tsx`.
 - **Imagem de compartilhar o tempo**: `scene/postcard.ts`.

@@ -1,6 +1,7 @@
 import { Camera } from "./cameras";
 import { LightningResponse } from "./lightning";
 import { Buoy, Curiosity, GroundStation, GroundTrace, Person, RainReport, Song, SpaceRocks } from "./planet";
+import { NewsSnapshot } from "./news";
 import { RadioStation } from "./radios";
 import { WorldHistory } from "./history";
 import { DisasterShape } from "./shapes";
@@ -107,6 +108,8 @@ export const fetchSongs = (signal?: AbortSignal) => get<Song[]>("/radios/playing
 export const fetchGround = (signal?: AbortSignal) => get<{ now: number; stations: GroundStation[] }>("/ground", {}, signal);
 
 export const fetchTrace = (station: string, since: number, signal?: AbortSignal) => get<GroundTrace>("/ground/trace", { station, since }, signal);
+
+export const fetchNews = (signal?: AbortSignal) => get<NewsSnapshot>("/news", {}, signal);
 
 export const fetchPeople = (signal?: AbortSignal) => get<{ people: Person[] }>("/people", {}, signal);
 

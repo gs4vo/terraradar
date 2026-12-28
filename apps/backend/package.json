@@ -10,6 +10,7 @@
     "test": "tsx --test src/**/*.spec.ts"
   },
   "dependencies": {
+    "@browsermt/bergamot-translator": "0.4.9",
     "@nestjs/common": "^11.1.9",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.1.9",

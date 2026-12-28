@@ -105,7 +105,7 @@ h2 {
 .tabs a {
   display: grid;
   place-items: center;
-  width: 116px;
+  width: 104px;
   height: 48px;
   border-radius: 25px;
   color: inherit;
