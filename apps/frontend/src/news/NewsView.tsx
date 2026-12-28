@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fetchNews } from "../lib/api";
 import { Filter, FILTERS, NewsSnapshot, searchStories, Story, unseenFirst } from "../lib/news";
 import { readStored, writeStored } from "../lib/storage";
@@ -40,7 +40,6 @@ export default function NewsView({ hidden }: { hidden: boolean }) {
   const refresh = useCallback(
     (snapshot: NewsSnapshot) => {
       setList({ stories: unseenFirst(snapshot.stories, seen), updatedAt: snapshot.updatedAt });
-      feedRef.current?.scrollTo({ top: 0, behavior: "instant" });
     },
     [seen]
   );
@@ -62,6 +61,12 @@ export default function NewsView({ hidden }: { hidden: boolean }) {
     if (filter === "tudo") return all;
     return filter === "salvas" ? saved : all.filter(({ topics }) => topics.includes(filter));
   }, [list, filter, query, saved]);
+
+  // Só depois de a lista nova estar na tela: antes disso, o navegador seguiria preso ao cartão que já mostrava.
+  const search = query?.trim() ?? "";
+  useLayoutEffect(() => {
+    feedRef.current!.scrollTo({ top: 0, behavior: "instant" });
+  }, [list, filter, search]);
 
   useEffect(() => {
     if (!toast) return;
@@ -106,11 +111,6 @@ export default function NewsView({ hidden }: { hidden: boolean }) {
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [hidden, open, step]);
-
-  const choose = (next: Filter) => {
-    setFilter(next);
-    feedRef.current!.scrollTo({ top: 0, behavior: "instant" });
-  };
 
   const toggleSaved = (story: Story, only?: "save") => {
     const has = saved.some(({ id }) => id === story.id);
@@ -162,7 +162,7 @@ export default function NewsView({ hidden }: { hidden: boolean }) {
                     aria-pressed={filter === id}
                     onClick={(event) => {
                       event.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-                      choose(id);
+                      setFilter(id);
                     }}
                   >
                     {name}
@@ -179,10 +179,7 @@ export default function NewsView({ hidden }: { hidden: boolean }) {
                 placeholder="País, cidade ou assunto"
                 aria-label="Buscar notícias"
                 value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  feedRef.current!.scrollTo({ top: 0, behavior: "instant" });
-                }}
+                onChange={(event) => setQuery(event.target.value)}
               />
               <button type="button" className="news-icon" aria-label="Fechar busca" onClick={() => setQuery(undefined)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -209,7 +206,7 @@ export default function NewsView({ hidden }: { hidden: boolean }) {
               onSend={() => void send(story)}
             />
           ))}
-          <section className="story story-end">
+          <section key={list ? "end" : "waiting"} className="story story-end">
             <h2>{endTitle}</h2>
             <p>{endText}</p>
             {isError && !list ? (
