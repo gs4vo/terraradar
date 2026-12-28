@@ -185,7 +185,7 @@ deploy() {
   info "Iniciando o Terra Radar..."
   compose up --detach --remove-orphans
   wait_for_backend
-  compose exec --no-TTY web wget -q -O /dev/null http://127.0.0.1/ || die "O site não respondeu. Consulte './deploy-vps.sh logs web'."
+  wait_for_web
   show_access_hint
 }
 
@@ -198,6 +198,18 @@ update() {
     warn "Esta pasta não é um repositório Git; o deploy usará os arquivos atuais."
   fi
   deploy
+}
+
+wait_for_web() {
+  local attempt
+  for attempt in $(seq 1 15); do
+    if compose exec --no-TTY web wget -q -O /dev/null http://127.0.0.1/ >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+
+  die "O site não respondeu dentro de 30 segundos. Consulte './deploy-vps.sh logs web'."
 }
 
 wait_for_backend() {
