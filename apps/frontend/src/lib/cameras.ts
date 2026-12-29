@@ -18,6 +18,8 @@ export interface Camera {
   url: string;
   /** Hora da última foto, nas câmeras que não são vídeo. */
   updatedAt?: string;
+  /** Uma foto pequena, para reconhecer o lugar antes de abrir. */
+  photo?: string;
   /** Desenho no mapa, quando não é uma câmera. */
   icon?: "tv" | "buoy" | "ground" | "shaking" | "person" | "meteor" | "party" | "waiting" | "wet" | "dry";
 }
@@ -51,6 +53,7 @@ export const CAMERAS: Camera[] = list.map(({ video, channel, kind, ...camera }) 
   ...camera,
   kind: kind as CameraKind,
   live: true,
+  photo: video && `https://i.ytimg.com/vi/${video}/mqdefault.jpg`,
   player: `https://www.youtube-nocookie.com/embed/${video ?? "live_stream"}?${new URLSearchParams({
     ...(video ? {} : { channel }),
     autoplay: "1",
@@ -95,4 +98,14 @@ export function surprise(cameras: Camera[], now: number, current?: string, rando
   const good = all.filter((camera) => worthNow(camera, now));
   const others = good.length > 0 ? good : all;
   return others[Math.floor(random * others.length)];
+}
+
+/** As de imagem mais bonita e sem letreiros por cima: abrem a tela. */
+const SHOWCASE = ["sydney", "floripa-ponte", "times-square", "fuji", "veneza-rialto", "kilauea", "recife-utila", "namib", "everest", "jerusalem", "bc-barra-sul", "monterey-aguas", "etosha", "ilulissat", "pinguins-tova", "abbey-road"];
+
+/** Para a faixa do alto: as da vitrine primeiro, depois a ordem de sempre. Só entra quem tem foto. */
+export function featured(cameras: Camera[], now: number, count = 8): Camera[] {
+  const pictured = bestFirst(cameras, now).filter(({ photo }) => photo);
+  const shown = new Set(SHOWCASE);
+  return [...pictured.filter(({ id }) => shown.has(id)), ...pictured.filter(({ id }) => !shown.has(id))].slice(0, count);
 }

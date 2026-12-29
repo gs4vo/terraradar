@@ -26,6 +26,7 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `GET /api/world` | Todos os eventos do mundo e a situação de cada fonte |
 | `GET /api/world/shapes` | Contornos dos desastres de agora, para o "E se fosse aqui?" |
 | `GET /api/world/sky` | Aurora, tempestade solar e a rota da Estação Espacial nas próximas 4 horas |
+| `GET /api/world/beaches` | Temperatura da água e altura das ondas em praias conhecidas |
 | `GET /api/world/wind` | Previsão do vento no mundo inteiro para a hora atual |
 | `GET /api/world/history` | Terremotos fortes, ciclones e vulcões dos últimos 30 dias |
 | `GET /api/world/satellite` | Horários das fotos de satélite das últimas 5 horas |
@@ -87,7 +88,11 @@ A cena:
 - **Cartões de "A Terra hoje"**: textos e ordem em `lib/today.ts`; a tela, em `world/Stories.tsx`.
 - **Imagem de compartilhar o tempo**: `scene/postcard.ts`.
 - **Tocar em qualquer lugar**: a ficha do lugar fica em `world/PlacePanel.tsx`; o que há por perto, em `lib/nearby.ts`.
-- **Vento**: busca em `modules/world/wind.ts` (backend); cores em `lib/wind.ts`; desenho em `world/WindLayer.ts`, que diminui os riscos em aparelhos lentos.
+- **Vento**: busca em `modules/world/wind.ts` (backend); cores em `lib/wind.ts`; desenho em `world/Overlay.ts`, que diminui os riscos em aparelhos lentos e também cuida dos pulsos e dos ciclones girando.
+- **O globo**: `world/Earth.ts` desenha as fotos da Terra (`assets/earth/`), o dia, a noite e as estrelas dentro do MapLibre. De perto ele dá lugar às fotos da NASA em blocos e, depois, ao mapa de ruas.
+- **Painéis de Tempo**: um arquivo para cada em `world/sky/`; o de raios é `world/LightningPanel.tsx`. A cor e a luz de cada um estão em `COLORS` e `TONES`, em `world/WorldView.tsx`.
+- **Destaques e amontoados do globo**: regras em `lib/grouping.ts`.
+- **Praias**: a lista fica em `modules/world/sea.ts` (backend); as cores do mar, em `lib/sea.ts`.
 - **Filme de 30 dias**: o que aparece em cada momento está em `lib/history.ts`; a barra, em `world/HistoryBar.tsx`.
 - **Oceano, tremores, asteroides, pessoas e virada do ano**: uma tela para cada em `world/live/`; os textos em `lib/planet.ts`. A virada aparece sozinha de 28 de dezembro a 1º de janeiro, com as cidades de `lib/newYear.ts`.
 - **Pessoas, acenos e respostas de chuva**: ficam só na memória do servidor (`modules/people`). Reiniciar apaga tudo, e com mais de um servidor cada um veria só os seus.

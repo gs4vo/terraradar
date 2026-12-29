@@ -1,41 +1,91 @@
-import { ReactNode } from "react";
-import { Camera, looksDark, sunNow } from "../lib/cameras";
+import { ReactNode, useState } from "react";
+import { bestFirst, Camera, featured, looksDark, sunNow } from "../lib/cameras";
+import { toneOf } from "../lib/tones";
 import { ago } from "../lib/worldEvents";
 import { BackButton } from "./BackButton";
 import { CameraPlayer } from "./CameraPlayer";
-import { CAMERA } from "./WorldMap";
+import { Photo } from "./Photo";
+import { Reel } from "./Reel";
 
-export function CameraBadge() {
-  return (
-    <span className="badge" style={{ background: CAMERA.color }} aria-hidden="true">
-      <svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: CAMERA.symbol }} />
-    </span>
-  );
+interface PanelProps {
+  cameras: Camera[];
+  now: number;
+  /** Uma câmera ficou no meio da faixa: o globo vira para ela. */
+  onShow: (camera: Camera) => void;
+  onPick: (id: string) => void;
+  onSurprise: () => void;
 }
 
-export function CameraList({ cameras, now, onPick }: { cameras: Camera[]; now: number; onPick: (id: string) => void }) {
+const PAGE = 20;
+
+/** As imagens mandam: uma faixa com as mais bonitas e, abaixo, todas as outras. */
+export function CameraPanel({ cameras, now, onShow, onPick, onSurprise }: PanelProps) {
+  // A lista muda conforme o mapa anda; a faixa não pode trocar debaixo do dedo.
+  const [reel, setReel] = useState(() => featured(cameras, now));
+  const [index, setIndex] = useState(0);
+  const [shown, setShown] = useState(PAGE);
+  if (reel.length < 4) {
+    const more = featured(cameras, now);
+    if (more.length > reel.length) setReel(more);
+  }
   if (cameras.length === 0) return <p className="empty">Nenhuma câmera agora. Tente de novo daqui a pouco.</p>;
+  const rest = bestFirst(cameras.filter((camera) => !reel.includes(camera)), now);
   return (
-    <ul className="events">
-      {cameras.map((camera) => (
-        <li key={camera.id}>
-          <button type="button" onClick={() => onPick(camera.id)}>
-            <CameraBadge />
-            <span>
-              <b>{camera.title}</b>
-              <small>{camera.place}</small>
-              <small>
-                {camera.live ? "Ao vivo" : "Fotos ao longo do dia"}
-                {sunNow(camera, now) ? `. ${SUN[sunNow(camera, now)!]}` : looksDark(camera, now) && (camera.kind === "aurora" ? ", e é noite lá" : ", mas é noite lá")}
-              </small>
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      {reel.length > 0 && (
+        <Reel
+          className="camera-reel"
+          label="Câmeras em destaque"
+          index={index}
+          onSettle={(at) => {
+            setIndex(at);
+            onShow(reel[at]!);
+          }}
+        >
+          {reel.map((camera, i) => (
+            <button key={camera.id} type="button" className="shot" onClick={() => (i === index ? onPick(camera.id) : setIndex(i))}>
+              <Photo src={camera.photo} sharp />
+              <em>
+                <i data-live={camera.live || undefined}>{camera.live ? "Ao vivo" : "Fotos do dia"}</i>
+                <i>{sunNow(camera, now) ? SUN_SHORT[sunNow(camera, now)!] : looksDark(camera, now) ? "É noite lá" : "É dia lá"}</i>
+              </em>
+              <span>
+                {camera.title}
+                <small>{camera.place}</small>
+              </span>
+            </button>
+          ))}
+        </Reel>
+      )}
+      <button type="button" className="wide-button" onClick={onSurprise}>
+        Me surpreenda
+      </button>
+      {rest.length > 0 && (
+        <>
+          <h2 className="shelf-title">Mais lugares</h2>
+          <div className="picture-grid">
+            {rest.slice(0, shown).map((camera) => (
+              <button key={camera.id} type="button" className="mini" style={toneOf(camera.title)} onClick={() => onPick(camera.id)}>
+                <Photo src={camera.photo} />
+                <span>
+                  {camera.title}
+                  <small>{camera.place}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          {rest.length > shown && (
+            <button type="button" className="wide-button" onClick={() => setShown(shown + PAGE)}>
+              Ver mais câmeras
+            </button>
+          )}
+        </>
+      )}
+    </>
   );
 }
 
+const SUN_SHORT = { rising: "Sol nascendo", setting: "Sol se pondo" };
 const SUN = { rising: "O sol está nascendo lá", setting: "O sol está se pondo lá" };
 
 interface DetailProps {

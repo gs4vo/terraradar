@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchSongs } from "../lib/api";
 import { Song } from "../lib/planet";
 import { radio, RadioState, useRadio } from "../lib/radioPlayer";
-import { closest, localRadio, onePerCountry, placeOf, RadioStation } from "../lib/radios";
+import { kmBetween } from "../lib/nearby";
+import { dialFrom, localRadio, placeOf, RadioStation } from "../lib/radios";
+import { toneOf } from "../lib/tones";
 import { City } from "../lib/types";
-
-const RADIO_COLOR = "#c2338f";
+import { Reel } from "./Reel";
 
 const STATUS: Record<RadioState["status"], string> = {
   stopped: "Parada",
@@ -45,124 +46,138 @@ export function RadioBar() {
   );
 }
 
-function Stations({ title, stations, onPick }: { title: string; stations: RadioStation[]; onPick: (station: RadioStation) => void }) {
-  const { station: current, status } = useRadio();
-  if (stations.length === 0) return null;
-  return (
-    <section className="radio-group">
-      <h2>{title}</h2>
-      <ul className="events">
-        {stations.map((station) => (
-          <li key={station.id}>
-            <button type="button" onClick={() => onPick(station)}>
-              <RadioBadge />
-              <span>
-                <b>{station.name}</b>
-                <small>{placeOf(station)}</small>
-                {station.id === current?.id && status !== "stopped" && <small>{STATUS[status]}</small>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-const SONGS = 8;
-
-/** O que está tocando agora mesmo em rádios de vários países. */
-function Playing({ stations, onPick }: Pick<ListProps, "onPick"> & { stations: RadioStation[] }) {
-  const [all, setAll] = useState(false);
-  const { data: songs, isPending } = useQuery({ queryKey: ["songs"], queryFn: ({ signal }) => fetchSongs(signal), refetchInterval: 20_000 });
-  const found = (songs ?? []).flatMap((song) => {
-    const station = stations.find(({ id }) => id === song.id);
-    return station ? [{ song, station }] : [];
-  });
-  // Um país de cada vez, para a lista dar a volta ao mundo.
-  const seen = new Map<string, number>();
-  const list = found
-    .map((entry) => {
-      const turn = seen.get(entry.station.country) ?? 0;
-      seen.set(entry.station.country, turn + 1);
-      return { ...entry, turn };
-    })
-    .sort((a, b) => a.turn - b.turn || placeOf(a.station).localeCompare(placeOf(b.station), "pt-BR"));
-  if (!isPending && list.length === 0) return null;
-  return (
-    <section className="radio-group">
-      <h2>O que o mundo está ouvindo</h2>
-      {isPending && (
-        <p className="empty" role="status">
-          Perguntando às rádios…
-        </p>
-      )}
-      <ul className="events">
-        {list.slice(0, all ? undefined : SONGS).map(({ song, station }) => (
-          <li key={song.id}>
-            <button type="button" onClick={() => onPick(station)}>
-              <RadioBadge />
-              <span>
-                <b>{song.title}</b>
-                <small>{song.artist}</small>
-                <small>
-                  {station.name}, {placeOf(station)}
-                </small>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {list.length > SONGS && (
-        <button type="button" className="pill quiet tv-more" onClick={() => setAll(!all)}>
-          {all ? "Mostrar menos" : `Mostrar mais ${list.length - SONGS}`}
-        </button>
-      )}
-    </section>
-  );
-}
-
-const RadioBadge = () => (
-  <span className="badge" style={{ background: RADIO_COLOR }} aria-hidden="true">
-    <svg viewBox="0 0 24 24">
-      <path d="M9 18V6l10-2v12" fill="none" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx="6.5" cy="18" r="2.5" fill="#fff" />
-      <circle cx="16.5" cy="16" r="2.5" fill="#fff" />
-    </svg>
+const Bars = () => (
+  <span className="sound-bars" aria-hidden="true">
+    <i />
+    <i />
+    <i />
+    <i />
   </span>
 );
 
-interface ListProps {
+const SONGS = 12;
+
+/** O que está tocando agora mesmo em rádios de vários países, um país de cada vez. */
+function useSongs(stations: RadioStation[]): Array<{ song: Song; station: RadioStation }> {
+  const { data: songs } = useQuery({ queryKey: ["songs"], queryFn: ({ signal }) => fetchSongs(signal), refetchInterval: 20_000 });
+  return useMemo(() => {
+    const byId = new Map(stations.map((station) => [station.id, station]));
+    const seen = new Map<string, number>();
+    return (songs ?? [])
+      .flatMap((song) => {
+        const station = byId.get(song.id);
+        if (!station) return [];
+        const turn = seen.get(station.country) ?? 0;
+        seen.set(station.country, turn + 1);
+        return [{ song, station, turn }];
+      })
+      .sort((a, b) => a.turn - b.turn || placeOf(a.station).localeCompare(placeOf(b.station), "pt-BR"))
+      .slice(0, SONGS);
+  }, [songs, stations]);
+}
+
+interface PanelProps {
   stations?: RadioStation[];
   failed: boolean;
   city: City;
-  onPick: (station: RadioStation) => void;
+  /** A rádio que está no ponteiro, tocando ou não. */
+  onShow: (station: RadioStation) => void;
+  onPlay: (station: RadioStation) => void;
+  onSurprise: () => void;
 }
 
-export function RadioList({ stations, failed, city, onPick }: ListProps) {
+export function RadioPanel({ stations, ...props }: PanelProps) {
   const { station } = useRadio();
-  if (!stations) {
+  // O dial parte de uma rádio e só é refeito quando se escolhe outra fora dele.
+  const [start, setStart] = useState(station);
+  const list = useMemo(() => stations && dialFrom(stations, start ?? props.city, start), [stations, start, props.city]);
+  if (!stations || !list) {
     return (
       <p className="empty" role="status">
-        {failed ? "Não foi possível buscar as rádios agora. Tente de novo daqui a pouco." : "Buscando as rádios…"}
+        {props.failed ? "Não foi possível buscar as rádios agora. Tente de novo daqui a pouco." : "Buscando as rádios…"}
       </p>
     );
   }
+  if (station && station !== start && !list.dial.some(({ id }) => id === station.id)) setStart(station);
+  return <Dial key={start?.id ?? "city"} {...props} stations={stations} dial={list.dial} first={list.first} />;
+}
+
+/** Um rádio de verdade: girar passa pelas daqui de perto e depois dá a volta ao mundo. */
+function Dial({ stations, city, dial, first, onShow, onPlay, onSurprise }: Omit<PanelProps, "stations" | "failed"> & { stations: RadioStation[]; dial: RadioStation[]; first: number }) {
+  const { station: tuned, status, skipped } = useRadio();
+  const on = status === "loading" || status === "playing";
+  const [index, setIndex] = useState(first);
+  // Uma rádio escolhida no globo, ou a reserva de uma que caiu, leva o ponteiro até ela.
+  const [followed, setFollowed] = useState(tuned?.id);
+  if (tuned?.id !== followed) {
+    setFollowed(tuned?.id);
+    const at = dial.findIndex(({ id }) => id === tuned?.id);
+    if (at >= 0) setIndex(at);
+  }
+  const current = dial[index]!;
+  const mine = tuned?.id === current.id;
+  const playing = mine && on;
+  const songs = useSongs(stations);
+  const song = songs.find(({ station }) => station.id === current.id)?.song;
+  useEffect(() => onShow(current), [onShow, current]);
+
   return (
-    <>
-      <p className="what-if-intro">Toque em um ponto do globo para ouvir uma rádio de lá.</p>
-      {station ? (
-        <Stations title={`Perto de ${station.name}`} stations={closest(stations, station, 8)} onPick={onPick} />
-      ) : (
-        <Stations title={`Perto de ${city.name}`} stations={closest(stations, city, 8)} onPick={onPick} />
+    <div className="radio-panel" data-playing={(mine && status === "playing") || undefined}>
+      <div className="panel-head">
+        <div>
+          <p role="status">
+            {playing && status === "playing" && <Bars />}
+            {playing && skipped ? `${skipped} está fora do ar. ${STATUS[status]}` : mine && status !== "stopped" ? STATUS[status] : kmBetween(city, current) < 150 ? `Perto de ${city.name}` : "Toque para ouvir"}
+          </p>
+          <h2>{current.name}</h2>
+          <p>{song && status === "playing" ? `${song.artist}: ${song.title}` : placeOf(current)}</p>
+        </div>
+        <button type="button" className="big-play" aria-label={playing ? "Parar a rádio" : "Tocar a rádio"} onClick={() => (playing ? radio.stop() : onPlay(current))}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={playing ? "M7 7h10v10H7z" : "M8 5v14l12-7z"} />
+          </svg>
+        </button>
+      </div>
+      <div className="dial">
+        <Reel
+          className="dial-reel"
+          label="Dial de rádios"
+          index={index}
+          onSettle={(at) => {
+            setIndex(at);
+            if (on) onPlay(dial[at]!);
+          }}
+        >
+          {dial.map((station, i) => (
+            <button key={station.id} type="button" onClick={() => (i === index ? !playing && onPlay(station) : (setIndex(i), on && onPlay(station)))}>
+              <span>{station.name}</span>
+            </button>
+          ))}
+        </Reel>
+      </div>
+      <button type="button" className="wide-button" onClick={onSurprise}>
+        Me surpreenda
+      </button>
+      {songs.length > 0 && (
+        <>
+          <h2 className="shelf-title">O que o mundo está ouvindo</h2>
+          <div className="shelf">
+            {songs.map(({ song, station }) => (
+              <button key={song.id} type="button" className="record" style={toneOf(song.title + song.artist)} onClick={() => onPlay(station)}>
+                <i aria-hidden="true" />
+                <b>{song.title}</b>
+                <small>{song.artist}</small>
+                <small>{placeOf(station)}</small>
+              </button>
+            ))}
+          </div>
+        </>
       )}
-      <Playing stations={stations} onPick={onPick} />
-      <Stations title="Pelo mundo" stations={onePerCountry(stations).slice(0, 30)} onPick={onPick} />
       <p className="note">
-        Rádios ao vivo do catálogo aberto <a href="https://www.radio-browser.info/">Radio Browser</a>. O lugar de cada uma é informado por
-        quem a cadastrou.
+        Toque em um ponto do globo para ouvir uma rádio de lá. Rádios ao vivo do catálogo aberto{" "}
+        <a href="https://www.radio-browser.info/">Radio Browser</a>; o lugar de cada uma é informado por quem a cadastrou.
       </p>
-    </>
+    </div>
   );
 }
 

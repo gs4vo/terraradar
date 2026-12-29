@@ -38,6 +38,12 @@ export class WorldController {
     return this.atlas.getWind();
   }
 
+  @Get("beaches")
+  @Header("Cache-Control", "public, max-age=900")
+  getBeaches() {
+    return this.atlas.getBeaches();
+  }
+
   @Get("history")
   @Header("Cache-Control", "public, max-age=600")
   getHistory() {

@@ -1,15 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { placeOf, TvChannel } from "../lib/tv";
+import { toneOf } from "../lib/tones";
 import { BackButton } from "./BackButton";
-import { TV } from "./WorldMap";
-
-function TvBadge() {
-  return (
-    <span className="badge" style={{ background: TV.color }} aria-hidden="true">
-      <svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: TV.symbol }} />
-    </span>
-  );
-}
 
 /** Sem imagem depois deste tempo, o canal conta como fora do ar. */
 const PATIENCE = 20_000;
@@ -75,53 +67,90 @@ function TvPlayer({ channel }: { channel: TvChannel }) {
   );
 }
 
-const PAGE = 60;
+const PAGE = 40;
 
-interface ListProps {
+interface PanelProps {
   channels?: TvChannel[];
   failed: boolean;
   search: string;
   onSearch: (search: string) => void;
-  onPick: (channel: TvChannel) => void;
+  /** O canal sintonizado, mesmo com a TV desligada. */
+  channel?: TvChannel;
+  watching: boolean;
+  onTune: (channel: TvChannel, watch?: boolean) => void;
+  onOff: () => void;
+  onSurprise: () => void;
+  filters: ReactNode;
 }
 
-export function TvList({ channels, failed, search, onSearch, onPick }: ListProps) {
+/** Uma televisão, o controle remoto e, abaixo, todos os canais. */
+export function TvPanel({ channels, failed, search, onSearch, channel, watching, onTune, onOff, onSurprise, filters }: PanelProps) {
   const [shown, setShown] = useState(PAGE);
+  const step = (by: number) => {
+    if (!channels?.length) return;
+    const at = channels.findIndex(({ id }) => id === channel?.id);
+    onTune(channels[(at + by + channels.length) % channels.length]!);
+  };
   return (
     <>
+      {channel && watching ? (
+        <TvPlayer key={channel.id} channel={channel} />
+      ) : (
+        <div key={channel?.id} className="tv-set" style={toneOf(channel?.name ?? "")}>
+          <h2>{channel?.name ?? (failed ? "Sem sinal agora" : "Sintonizando…")}</h2>
+          {channel && (
+            <p>
+              <span>{placeOf(channel)}</span>
+              <span>{channel.language && `Em ${channel.language}`}</span>
+            </p>
+          )}
+        </div>
+      )}
+      {channel && watching && (
+        <p className="tv-now">
+          <b>{channel.name}</b> {placeOf(channel)}.{" "}
+          <a href={channel.url} target="_blank" rel="noopener noreferrer">
+            Site oficial
+          </a>
+        </p>
+      )}
+      <div className="remote">
+        <button type="button" aria-label="Canal anterior" onClick={() => step(-1)} disabled={!channels?.length}>
+          <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <button type="button" className="remote-main" disabled={!channel} onClick={() => (watching ? onOff() : channel && onTune(channel, true))}>
+          {watching ? "Desligar" : "Assistir"}
+        </button>
+        <button type="button" aria-label="Próximo canal" onClick={() => step(1)} disabled={!channels?.length}>
+          <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+      </div>
+      <button type="button" className="wide-button" onClick={onSurprise} disabled={!channels?.length}>
+        Me surpreenda
+      </button>
       <input
         type="search"
         className="tv-search"
-        placeholder="Buscar país, canal ou língua"
-        aria-label="Buscar país, canal ou língua"
+        placeholder="Buscar canal, país ou língua"
+        aria-label="Buscar canal, país ou língua"
         value={search}
         onChange={(event) => {
           setShown(PAGE);
           onSearch(event.target.value);
         }}
       />
-      {!channels && (
-        <p className="empty" role="status">
-          {failed ? "Não foi possível buscar os canais agora." : "Buscando os canais…"}
-        </p>
-      )}
-      {channels?.length === 0 && <p className="empty">Nenhum canal encontrado.</p>}
-      <ul className="events">
-        {channels?.slice(0, shown).map((channel) => (
-          <li key={channel.id}>
-            <button type="button" onClick={() => onPick(channel)}>
-              <TvBadge />
-              <span>
-                <b>{channel.name}</b>
-                <small>{placeOf(channel)}</small>
-                {channel.language && <small>Em {channel.language}</small>}
-              </span>
-            </button>
-          </li>
+      {filters}
+      {channels && <h2 className="shelf-title">{channels.length === 0 ? "Nenhum canal encontrado" : `${channels.length} ${channels.length === 1 ? "canal" : "canais"}`}</h2>}
+      <div className="picture-grid">
+        {channels?.slice(0, shown).map((option) => (
+          <button key={option.id} type="button" className="channel" aria-pressed={option.id === channel?.id} style={toneOf(option.name)} onClick={() => onTune(option, true)}>
+            {option.name}
+            <small>{placeOf(option)}</small>
+          </button>
         ))}
-      </ul>
+      </div>
       {channels && channels.length > shown && (
-        <button type="button" className="pill quiet tv-more" onClick={() => setShown(shown + PAGE)}>
+        <button type="button" className="wide-button" onClick={() => setShown(shown + PAGE)}>
           Ver mais canais
         </button>
       )}

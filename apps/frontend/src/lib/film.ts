@@ -6,6 +6,8 @@ export interface Film {
   /** Mais perto que isso não há imagem nova: o mapa amplia a última. */
   maxZoom: number;
   opacity: number;
+  /** As imagens cobrem tudo, sem partes transparentes. */
+  solid?: boolean;
   /** Camada do mapa que fica logo acima. */
   below: string;
   backdrop?: { tiles: string; tileSize: number; maxZoom: number; opacity: number; below: string };

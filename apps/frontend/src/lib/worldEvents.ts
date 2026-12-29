@@ -12,7 +12,7 @@ const BRASILIA_SECONDS = -3 * 3600;
 export const KINDS: Record<WorldEventKind, { label: string; color: string; symbol: string; source: string }> = {
   tsunami: {
     label: "Tsunami",
-    color: "#a3142c",
+    color: "#ff3b5c",
     source: "NOAA",
     symbol:
       '<path d="M3 17c0-8 5-12 11-12 4 0 6 2 6 5-3-2-6-1-6 2 0 2 2 3 7 3M3 20.5c2 0 2-1 4.5-1s2.5 1 4.5 1 2.5-1 4.5-1 2.5 1 4.5 1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
@@ -24,37 +24,37 @@ export const KINDS: Record<WorldEventKind, { label: string; color: string; symbo
     symbol:
       '<path d="M12 4L21.5 20H2.500zM12 10v4.500M12 17.200v.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
   },
-  quake: { label: "Terremotos", color: "#d8402f", source: "USGS", symbol: "" },
+  quake: { label: "Terremotos", color: "#ff5b45", source: "USGS", symbol: "" },
   storm: {
     label: "Ciclones",
-    color: "#2868c7",
+    color: "#4aa8ff",
     source: "NASA",
     symbol:
       '<path d="M12 8a4 4 0 1 1-4 4c0-6 5-9 11-8-5 0-7 2-7 4zm0 8a4 4 0 0 0 4-4c0 6-5 9-11 8 5 0 7-2 7-4z" fill="#fff"/>'
   },
   flood: {
     label: "Enchentes",
-    color: "#0f7f8c",
+    color: "#19b9c4",
     source: "GDACS",
     symbol:
       '<path d="M4 12l8-7 8 7M7 10v4M17 10v4M3 17c2 0 2-1 4.5-1s2.5 1 4.5 1 2.5-1 4.5-1 2.5 1 4.5 1M3 21c2 0 2-1 4.5-1s2.5 1 4.5 1 2.5-1 4.5-1 2.5 1 4.5 1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
   },
   drought: {
     label: "Secas",
-    color: "#8a6a1f",
+    color: "#d6a53c",
     source: "GDACS",
     symbol:
       '<path d="M3 6h18M12 6l-2 5 4 3-2 6M10 11l-6 3M14 14l6-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
   },
   volcano: {
     label: "Vulcões",
-    color: "#a34b06",
+    color: "#ff7a2b",
     source: "NASA",
     symbol: '<path d="M9 10h6l6 11H3zM11 8c-3-3 2-3 0-6M14 8c3-2-1-3 1-5" fill="#fff" stroke="#fff"/>'
   },
   fire: {
     label: "Incêndios",
-    color: "#b52a62",
+    color: "#ff4f8b",
     source: "NASA",
     symbol:
       '<path d="M12 2c1 5 6 7 6 13a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-3 2-6 1-10z" fill="#fff"/>'
@@ -62,10 +62,10 @@ export const KINDS: Record<WorldEventKind, { label: string; color: string; symbo
 };
 
 export const quakeColor = (magnitude: number) =>
-  magnitude < 4.5 ? "#c98a00" : magnitude < 5 ? "#d96c12" : magnitude < 6 ? "#d8402f" : "#a3142c";
+  magnitude < 4.5 ? "#ffc24d" : magnitude < 5 ? "#ff8a3c" : magnitude < 6 ? "#ff5b45" : "#ff2f4e";
 
 /** As cores do INMET: amarelo, laranja e vermelho. */
-export const ALERT_COLORS: Record<AlertLevel, string> = { 1: "#ffdf5e", 2: "#ff9a3d", 3: "#c4201f" };
+export const ALERT_COLORS: Record<AlertLevel, string> = { 1: "#ffd84d", 2: "#ff9a3d", 3: "#ff3b36" };
 const IMPACT: Record<AlertLevel, string> = { 1: "Baixa", 2: "Moderada", 3: "Alta" };
 
 export const eventColor = (event: WorldEvent) =>

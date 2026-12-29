@@ -68,6 +68,8 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Câmeras ao vivo | Canais do YouTube que deixam mostrar o vídeo em outros sites, listados em `apps/frontend/src/lib/cameras.json` (`npm run cameras` confere quais estão no ar) |
 | Vento no globo (previsão) | NOAA GFS, pelo [PacIOOS](https://www.pacioos.hawaii.edu/) |
 | Temperatura do mar | [NASA GIBS](https://www.earthdata.nasa.gov/gibs): GHRSST MUR |
+| Água e ondas nas praias | [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) (CC BY 4.0) |
+| Fotos da Terra no globo | NASA: Blue Marble e luzes das cidades (Suomi NPP) |
 | Filme dos últimos 30 dias | USGS e NASA EONET |
 | Raios | [NOAA](https://registry.opendata.aws/noaa-goes/): satélite GOES-19 |
 | TV do mundo | Sinal aberto das próprias emissoras (o endereço sai do domínio delas ou é o que o site oficial toca), em `apps/frontend/src/lib/tv.json`; `npm run tv` confere quais estão no ar |

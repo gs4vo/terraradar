@@ -19,6 +19,8 @@ const CURRENT = [
   "apparent_temperature",
   "relative_humidity_2m",
   "wind_speed_10m",
+  "wind_direction_10m",
+  "wind_gusts_10m",
   "weather_code",
   "is_day"
 ];
@@ -108,6 +110,8 @@ export function toForecast(response: OpenMeteoResponse, coastal: boolean, fetche
       feelsLike: now("apparent_temperature"),
       humidity: now("relative_humidity_2m"),
       windKmh: now("wind_speed_10m"),
+      windFrom: now("wind_direction_10m"),
+      gustKmh: now("wind_gusts_10m"),
       code: now("weather_code"),
       isDay: now("is_day") === 1
     },

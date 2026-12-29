@@ -1,6 +1,6 @@
-import { ReactNode, useCallback, useEffect, useRef } from "react";
+import { CSSProperties, ReactNode, useCallback, useEffect, useRef } from "react";
 import { clamp } from "../lib/math";
-import { briefHeight, HALF_FRACTION, isWide, PEEK_HEIGHT, SheetState } from "./panel";
+import { briefHeight, halfHeight, isWide, PEEK_HEIGHT, SheetState } from "./panel";
 
 const STATES: SheetState[] = ["full", "half", "peek"];
 const PLACE_STATES: SheetState[] = ["full", "brief", "peek"];
@@ -11,12 +11,16 @@ interface Props {
   /** Para no meio mais embaixo, na ficha de um lugar. */
   brief?: boolean;
   onState: (state: SheetState) => void;
-  header: ReactNode;
+  header?: ReactNode;
+  /** Faixa que passa para os lados e também puxa o painel. */
+  lead?: ReactNode;
+  /** Cor de quem está aberto, que ilumina o alto do painel. */
+  color?: string;
   children: ReactNode;
 }
 
 /** No celular, painel que sobe com o dedo; em telas largas, coluna fixa à esquerda. */
-export function Sheet({ state, brief = false, onState, header, children }: Props) {
+export function Sheet({ state, brief = false, onState, header, lead, color, children }: Props) {
   const ref = useRef<HTMLElement>(null);
   const drag = useRef<{ y: number; offset: number; moved: number; time: number }>(undefined);
   const suppressClick = useRef(false);
@@ -25,7 +29,7 @@ export function Sheet({ state, brief = false, onState, header, children }: Props
     const sheet = ref.current!;
     const available = sheet.parentElement!.clientHeight;
     if (target === "full") return 0;
-    return sheet.offsetHeight - (target === "half" ? available * HALF_FRACTION : target === "brief" ? briefHeight(available) : PEEK_HEIGHT);
+    return sheet.offsetHeight - (target === "half" ? halfHeight(available) : target === "brief" ? briefHeight(available) : PEEK_HEIGHT);
   }, []);
 
   useEffect(() => {
@@ -33,6 +37,8 @@ export function Sheet({ state, brief = false, onState, header, children }: Props
       const sheet = ref.current!;
       sheet.style.transition = "";
       sheet.style.transform = isWide() ? "" : `translateY(${offsetOf(state)}px)`;
+      // O pedaço que fica abaixo da tela vira folga no fim da lista: dá para rolar até o último item sem abrir tudo.
+      sheet.style.setProperty("--below", isWide() ? "0px" : `${offsetOf(state)}px`);
     };
     settle();
     const observer = new ResizeObserver(settle);
@@ -68,27 +74,35 @@ export function Sheet({ state, brief = false, onState, header, children }: Props
     onState(nearest);
   };
 
+  const handlers = {
+    onPointerDown: (event: React.PointerEvent) => {
+      suppressClick.current = false;
+      if (isWide() || (event.target as Element).closest(".segmented")) return;
+      drag.current = { y: event.clientY, offset: offsetOf(state), moved: 0, time: event.timeStamp };
+    },
+    onPointerMove: move,
+    onPointerUp: drop,
+    onPointerCancel: drop,
+    // Soltar o painel em cima de um cartão não é tocar nele.
+    onClickCapture: (event: React.MouseEvent) => suppressClick.current && event.stopPropagation()
+  };
+
   return (
-    <section className="sheet" data-state={state} ref={ref} aria-label="Eventos">
-      <div
-        className="sheet-grip"
-        onPointerDown={(event) => {
-          suppressClick.current = false;
-          if (isWide() || (event.target as Element).closest(".segmented")) return;
-          drag.current = { y: event.clientY, offset: offsetOf(state), moved: 0, time: event.timeStamp };
-        }}
-        onPointerMove={move}
-        onPointerUp={drop}
-        onPointerCancel={drop}
-      >
+    <section className="sheet" data-state={state} data-lit={color ? "" : undefined} style={{ "--c": color } as CSSProperties} ref={ref} aria-label="Painel">
+      <div className="sheet-grip" {...handlers}>
         <button
           type="button"
           className="sheet-handle"
-          aria-label={state === "full" ? "Recolher a lista" : "Abrir a lista"}
+          aria-label={state === "full" ? "Recolher o painel" : "Abrir o painel"}
           onClick={() => !suppressClick.current && onState(brief && state === "peek" ? "brief" : NEXT[state])}
         />
         {header}
       </div>
+      {lead && (
+        <div className="sheet-lead" {...handlers}>
+          {lead}
+        </div>
+      )}
       {children}
     </section>
   );

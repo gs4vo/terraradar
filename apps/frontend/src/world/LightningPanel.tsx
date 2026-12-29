@@ -3,6 +3,8 @@ import { around, Bolt, DELAY, HISTORY, Lightning } from "../lib/lightning";
 import { thunder, wakeThunder } from "../lib/thunder";
 import { Place } from "../lib/sphere";
 import { City } from "../lib/types";
+import { PanelHead, Scale } from "./sky/parts";
+import { Scope } from "./sky/Scope";
 
 const TICK = 250;
 const REPAINT = 4_000;
@@ -72,27 +74,41 @@ export function LightningPanel({ data, failed, city, onPaint, onStrike, onVisit 
     );
   }
 
-  const total = data.bolts.filter(({ time }) => time <= now && time > now - 5 * 60_000).length;
+  const past = data.bolts.filter(({ time }) => time <= now);
+  const total = past.filter(({ time }) => time > now - 5 * 60_000).length;
+  const all = past.filter(({ time }) => time > now - HISTORY).length;
   const km = nearest && Math.max(5, Math.round(nearest.km / (nearest.km < 100 ? 5 : 10)) * (nearest.km < 100 ? 5 : 10));
+  const near = nearest && nearest.km <= FAR_KM ? nearest : undefined;
   return (
     <div className="lightning">
-      <p className="lightning-near">
-        {nearest && nearest.km <= FAR_KM
-          ? `O raio mais perto de ${city.name} foi visto a cerca de ${km!.toLocaleString("pt-BR")} km, ${when((now + DELAY - nearest.bolt.time) / 60_000)}.`
-          : `Nenhum raio a menos de 1.000 km de ${city.name} agora.`}
-      </p>
+      <PanelHead
+        kicker={near ? `Raio mais perto de ${city.name}` : `Em volta de ${city.name}`}
+        title={near ? km!.toLocaleString("pt-BR") : "Nenhum raio perto agora"}
+        unit={near ? "km" : undefined}
+        side={<Scope bolts={past} now={now} city={city} />}
+      >
+        {near ? when((now + DELAY - near.bolt.time) / 60_000) : "Nada a menos de 1.000 km"}
+      </PanelHead>
       {trend && <p>{trend === "closer" ? "A tempestade parece estar chegando mais perto." : "A tempestade parece estar se afastando."}</p>}
       {count > 0 && <p>{count === 1 ? "Foi 1 raio" : `Foram ${count.toLocaleString("pt-BR")} raios`} a até 150 km nos últimos 15 minutos.</p>}
       {nearest && nearest.km <= NEAR_KM && <p>Se você ouvir trovão, entre em um lugar fechado, mesmo sem chuva.</p>}
-      <div className="buttons">
+      <div className="figure-pair">
+        <p>
+          <b>{total.toLocaleString("pt-BR")}</b>raios em 5 minutos nas Américas
+        </p>
+        <p>
+          <b>{all.toLocaleString("pt-BR")}</b>raios em 15 minutos
+        </p>
+      </div>
+      <div className="button-row">
         {nearest && (
-          <button type="button" className="pill" onClick={() => (nearest.km <= AROUND_KM ? onVisit(city, 6) : onVisit(nearest.bolt, 5.4))}>
-            {nearest.km <= AROUND_KM ? `Ver em volta de ${city.name}` : "Ver os raios mais perto"}
+          <button type="button" className="wide-button" onClick={() => (nearest.km <= AROUND_KM ? onVisit(city, 6) : onVisit(nearest.bolt, 5.4))}>
+            {nearest.km <= AROUND_KM ? "Ver em volta daqui" : "Ver os mais perto"}
           </button>
         )}
         <button
           type="button"
-          className="pill quiet"
+          className="wide-button"
           aria-pressed={sound}
           onClick={() => {
             wakeThunder();
@@ -102,9 +118,7 @@ export function LightningPanel({ data, failed, city, onPaint, onStrike, onVisit 
           {sound ? "Desligar o som" : "Ligar o trovão"}
         </button>
       </div>
-      <p>
-        <b>{total.toLocaleString("pt-BR")} raios</b> nas Américas nos últimos 5 minutos. Amarelo acabou de cair; vermelho tem até 15 minutos.
-      </p>
+      <Scale colors="linear-gradient(90deg, #fff2a8, #ffb52e, #ff7a2b, #c43a2a)" labels={["Caiu agora", "Há 15 minutos"]} />
       <p className="note">
         Vistos do espaço pelo satélite GOES-19, da NOAA, com cerca de 1 minuto de atraso e alguns quilômetros de erro. Ele conta também os raios
         que ficam dentro das nuvens e não enxerga a Europa, a África nem a Ásia. Não use como aviso de segurança.

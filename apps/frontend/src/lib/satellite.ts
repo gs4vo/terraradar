@@ -2,8 +2,8 @@ import { fetchSatelliteFrames } from "./api";
 import { Film } from "./film";
 
 const DAY = 86_400_000;
-/** As fronteiras e os nomes ficam por cima da foto. */
-const BELOW = "states";
+/** As fronteiras, os nomes e o ar em volta do globo ficam por cima da foto. */
+const BELOW = "air";
 
 /**
  * O GOES-19 fotografa as Américas a cada 10 minutos. O resto do mundo aparece como estava ontem de dia,
@@ -19,6 +19,7 @@ export async function fetchSatellite(signal?: AbortSignal): Promise<Film> {
     tileSize: 512,
     maxZoom: 7,
     opacity: 1,
+    solid: true,
     below: BELOW,
     backdrop: {
       tiles: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA21_CorrectedReflectance_TrueColor/default/${yesterday}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`,
@@ -30,16 +31,16 @@ export async function fetchSatellite(signal?: AbortSignal): Promise<Film> {
   };
 }
 
-/** Temperatura da superfície do mar, medida por vários satélites juntos. A terra firme fica transparente. */
+/** Temperatura da superfície do mar, medida por vários satélites juntos. A terra firme fica transparente. O endereço passa por `lib/sea.ts`, que troca as cores. */
 export const SEA_FILM: Film = {
   frames: [
     {
       time: 0,
-      tiles: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GHRSST_L4_MUR_Sea_Surface_Temperature/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png"
+      tiles: "sea://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GHRSST_L4_MUR_Sea_Surface_Temperature/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png"
     }
   ],
   tileSize: 512,
   maxZoom: 7,
-  opacity: 0.9,
+  opacity: 1,
   below: BELOW
 };

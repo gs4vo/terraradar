@@ -7,6 +7,7 @@ import { WorldHistory } from "./history";
 import { DisasterShape } from "./shapes";
 import { Place } from "./sphere";
 import { AlertsResponse, City, Forecast, SkySnapshot, StationPass, WorldSnapshot } from "./types";
+import { Beach } from "./sea";
 import { WindField } from "./wind";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
@@ -94,6 +95,9 @@ export const fetchRadios = (signal?: AbortSignal) => get<RadioStation[]>("/radio
 export const fetchShapes = (signal?: AbortSignal) => get<DisasterShape[]>("/world/shapes", {}, signal);
 
 export const fetchWind = (signal?: AbortSignal) => get<WindField>("/world/wind", {}, signal);
+
+/** A água das praias mais conhecidas. */
+export const fetchBeaches = (signal?: AbortSignal) => get<Beach[]>("/world/beaches", {}, signal);
 
 export const fetchHistory = (signal?: AbortSignal) => get<WorldHistory>("/world/history", {}, signal);
 

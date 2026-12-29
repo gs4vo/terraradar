@@ -3,13 +3,14 @@ import { CacheService } from "../../common/cache/cache.service";
 import { HttpClientService } from "../../common/http/http-client.service";
 import { EonetProvider } from "./eonet.provider";
 import { UsgsProvider } from "./usgs.provider";
+import { SeaResponse, seaUrl, toBeaches } from "./sea";
 import { ErddapTable, toWind, windUrl } from "./wind";
-import { WindField, WorldHistory } from "./world.types";
+import { Beach, WindField, WorldHistory } from "./world.types";
 
 const HOUR = 3600;
 const DAYS = 30;
 
-/** O que só é buscado quando alguém pede: o vento do mundo e os últimos 30 dias. */
+/** O que só é buscado quando alguém pede: o vento do mundo, a água das praias e os últimos 30 dias. */
 @Injectable()
 export class AtlasService {
   constructor(
@@ -24,6 +25,10 @@ export class AtlasService {
     return this.cache.staleWhileRevalidate("wind:v1", HOUR, 9 * HOUR, async () =>
       toWind(await this.http.getJson<ErddapTable>(windUrl(Date.now()), { timeoutMs: 45_000 }))
     );
+  }
+
+  getBeaches(): Promise<Beach[]> {
+    return this.cache.staleWhileRevalidate("beaches:v1", HOUR, 12 * HOUR, async () => toBeaches(await this.http.getJson<SeaResponse>(seaUrl())));
   }
 
   getHistory(): Promise<WorldHistory> {

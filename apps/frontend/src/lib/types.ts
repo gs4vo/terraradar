@@ -43,6 +43,9 @@ export interface CurrentWeather {
   feelsLike: number;
   humidity: number;
   windKmh: number;
+  /** De onde o vento vem, em graus: 0 é o norte e 90, o leste. Falta nas previsões guardadas por versões antigas. */
+  windFrom?: number;
+  gustKmh?: number;
   code: number;
   isDay: boolean;
 }

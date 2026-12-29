@@ -39,6 +39,9 @@ export interface Forecast {
     feelsLike: number;
     humidity: number;
     windKmh: number;
+    /** De onde o vento vem, em graus: 0 é o norte e 90, o leste. */
+    windFrom: number;
+    gustKmh: number;
     code: number;
     isDay: boolean;
   };

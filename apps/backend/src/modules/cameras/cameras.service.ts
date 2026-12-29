@@ -45,7 +45,7 @@ export class CamerasService {
     const found = await Promise.all(
       requests.map(([name, url]) =>
         this.cache
-          .staleWhileRevalidate(`cameras:v2:${name}`, FRESH, STALE, async () => toCameras(await this.http.getJson<unknown>(url, { headers })))
+          .staleWhileRevalidate(`cameras:v3:${name}`, FRESH, STALE, async () => toCameras(await this.http.getJson<unknown>(url, { headers })))
           .catch((error: unknown) => {
             this.logger.warn(`Câmeras da Windy: ${error instanceof Error ? error.message : "erro desconhecido"}`);
             return [];

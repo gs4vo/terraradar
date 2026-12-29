@@ -28,7 +28,7 @@ export function App() {
   useEffect(() => {
     document.title = TITLES[route];
     if (route !== "clima") {
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#14163f");
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", route === "mundo" ? "#03050a" : "#14163f");
     }
   }, [route]);
 

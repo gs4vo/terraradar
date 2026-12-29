@@ -24,7 +24,7 @@ export function parseTiles(text: string): Tile[] | null {
 }
 
 const API = "https://api.windy.com/webcams/api/v3";
-const INCLUDE = "location,player,urls,categories";
+const INCLUDE = "location,player,urls,categories,images";
 
 export function clustersUrl({ z, x, y }: Tile): string {
   const longitude = (column: number) => (column / 2 ** z) * 360 - 180;
@@ -86,7 +86,7 @@ export function sunIsLow({ latitude, longitude }: { latitude: number; longitude:
 type Fields = Record<string, unknown>;
 const fields = (value: unknown): Fields => (value && typeof value === "object" ? (value as Fields) : {});
 
-/** Os endereços vão para um iframe: só passam os da própria Windy. */
+/** Os endereços vão para um iframe ou uma imagem: só passam os da própria Windy. */
 const windyUrl = (value: unknown) => {
   const text = optionalString(value);
   return text && /^https:\/\/([\w-]+\.)?windy\.com\//.test(text) ? text : undefined;
@@ -126,7 +126,8 @@ export function toCameras(response: unknown): WorldCamera[] {
         live: live !== undefined,
         updatedAt: optionalString(webcam.lastUpdatedOn) ?? "",
         player: embed,
-        url: windyUrl(fields(webcam.urls).detail) ?? "https://www.windy.com/webcams"
+        url: windyUrl(fields(webcam.urls).detail) ?? "https://www.windy.com/webcams",
+        photo: windyUrl(fields(fields(webcam.images).current).preview)
       }
     ];
   });

@@ -14,4 +14,6 @@ export interface WorldCamera {
   /** Endereço do player, para usar em um iframe. */
   player: string;
   url: string;
+  /** Última foto, em tamanho pequeno. */
+  photo?: string;
 }

@@ -44,3 +44,15 @@ export function surpriseRadio(stations: RadioStation[], current?: string, random
   const options = all.filter((station) => station.country === country).slice(0, 5);
   return options[Math.floor(random() * options.length)];
 }
+
+const NEAR = 10;
+const WORLD = 40;
+
+/** As rádios do dial: as de perto no meio e o resto do mundo dos dois lados, um país de cada vez. */
+export function dialFrom(stations: RadioStation[], place: Place, start?: RadioStation): { dial: RadioStation[]; first: number } {
+  const near = start ? [start, ...closest(stations, start, NEAR - 1)] : closest(stations, place, NEAR);
+  const countries = new Set(near.map(({ country }) => country));
+  const world = onePerCountry(stations).filter(({ country }) => !countries.has(country)).slice(0, WORLD);
+  const left = world.filter((_, i) => i % 2 === 1).reverse();
+  return { dial: [...left, ...near, ...world.filter((_, i) => i % 2 === 0)], first: left.length };
+}

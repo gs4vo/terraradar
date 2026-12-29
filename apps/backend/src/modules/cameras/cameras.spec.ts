@@ -25,8 +25,11 @@ test("só aceita câmeras ativas com player da própria Windy", () => {
     location: { latitude: -33.8, longitude: 151.2, city: "Sydney", region: "Nova Gales do Sul", country: "Austrália", country_code: "AU" },
     player: { day: "https://webcams.windy.com/webcams/public/embed/player/1179853135/day" },
     urls: { detail: "https://webcams.windy.com/webcams/1179853135" },
+    images: { current: { preview: "https://imgproxy.windy.com/_/preview/plain/current/1179853135/original.jpg" } },
     ...change
   });
+  const [strange] = toCameras([camera({ images: { current: { preview: "https://malvado.example/foto.jpg" } } })]);
+  assert.equal(strange!.photo, undefined);
   const [first, ...rest] = toCameras([
     camera({}),
     camera({ status: "inactive" }),
@@ -39,6 +42,7 @@ test("só aceita câmeras ativas com player da própria Windy", () => {
   assert.equal(first!.id, "windy-1179853135");
   assert.equal(first!.place, "Sydney, Nova Gales do Sul, Austrália");
   assert.equal(first!.live, false);
+  assert.match(first!.photo!, /^https:\/\/imgproxy\.windy\.com\//);
   assert.deepEqual(toCameras({ error: "Forbidden" }), []);
 });
 

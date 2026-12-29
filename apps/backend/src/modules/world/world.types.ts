@@ -87,6 +87,16 @@ export interface WindField {
   north: number[];
 }
 
+/** A água de uma praia conhecida, agora. */
+export interface Beach {
+  name: string;
+  place: string;
+  latitude: number;
+  longitude: number;
+  celsius: number;
+  waveMeters?: number;
+}
+
 /** Um ciclone com a hora de cada ponto da rota, para rever o caminho. */
 export type PastEvent = WorldEvent & { times?: number[] };
 

@@ -1,4 +1,4 @@
-import { GeoJSONSource, ImageSource, Map as MapLibreMap, MapLayerMouseEvent, MapLayerTouchEvent, MapMouseEvent, MapTouchEvent, PointLike, setWorkerUrl } from "maplibre-gl";
+import { addProtocol, GeoJSONSource, ImageSource, Map as MapLibreMap, MapLayerMouseEvent, MapLayerTouchEvent, MapMouseEvent, MapTouchEvent, PointLike, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Point } from "geojson";
@@ -10,17 +10,21 @@ import { Film } from "../lib/film";
 import { DisasterShape, moveOutline } from "../lib/shapes";
 import { bearing, degreesBetween, Place, travel } from "../lib/sphere";
 import { nextLap, stationAt } from "../lib/station";
-import { Aurora, SkySnapshot, StationPoint, WorldEvent } from "../lib/types";
+import { AlertLevel, Aurora, SkySnapshot, StationPoint, WorldEvent } from "../lib/types";
+import { groupEvents, isStrong } from "../lib/grouping";
+import { Beach, seaColor, seaTile } from "../lib/sea";
 import { slowDegrees, wavefronts } from "../lib/waves";
 import { WindField } from "../lib/wind";
 import { QUAKE_LINGER } from "../lib/history";
-import { eventColor, importance, isActive, KINDS, magnitudeText } from "../lib/worldEvents";
+import { ALERT_COLORS, eventColor, importance, isActive, KINDS, magnitudeText, quakeColor } from "../lib/worldEvents";
 import { auroraImage, MAX_LATITUDE } from "./aurora";
 import { ALERT_OPACITY, EMPTY, mapStyle } from "./mapStyle";
-import { nightSide } from "./night";
-import { WindLayer } from "./WindLayer";
+import { Earth, Tone } from "./Earth";
+import { Overlay, Pulse } from "./Overlay";
 
 setWorkerUrl(workerUrl);
+// O mar da NASA chega com outras cores: cada bloco passa por aqui antes de ir para o mapa.
+addProtocol("sea", async ({ url }, { signal }) => ({ data: await seaTile(url, signal) }));
 
 const DAY = 86_400_000;
 const NIGHT_REFRESH = 60_000;
@@ -33,7 +37,7 @@ const MAX_TILES = 16;
 /** Escolher a estação funciona como escolher um evento, com este nome. */
 export const STATION_ID = "station";
 
-export type LayerId = "night" | "aurora" | "station" | "plates" | "tracks";
+export type LayerId = "night" | "cities" | "aurora" | "station" | "plates" | "tracks";
 export type Projection = "globe" | "mercator";
 
 /** Um lugar qualquer que a pessoa tocou. */
@@ -48,8 +52,7 @@ export interface Padding {
   right: number;
 }
 
-const LAYERS: Record<LayerId, string[]> = {
-  night: ["night"],
+const LAYERS: Record<Exclude<LayerId, "night" | "cities">, string[]> = {
   aurora: ["aurora"],
   station: ["station", "station-path"],
   plates: ["plates"],
@@ -58,19 +61,19 @@ const LAYERS: Record<LayerId, string[]> = {
 
 /** Dois painéis solares e o corpo da estação. */
 export const STATION = {
-  color: "#5b2fb0",
+  color: "#8b63ea",
   symbol:
     '<path d="M3 6h5v12H3zM16 6h5v12h-5zM3 12h5M16 12h5M8 12h8M10 9h4v6h-4z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>'
 };
 
 export const CAMERA = {
-  color: "#0f7a6c",
+  color: "#24c9a0",
   symbol:
     '<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 13 17H4.5A1.5 1.5 0 0 1 3 15.5zM14.5 11l6-3v8l-6-3z" fill="#fff"/>'
 };
 
 export const TV = {
-  color: "#2a6fd6",
+  color: "#5a8cff",
   symbol:
     '<path d="M4 8h16v10H4zM8.5 3.5L12 8l3.5-4.5M8 21h8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
 };
@@ -101,16 +104,36 @@ const point = (event: WorldEvent, properties: Record<string, unknown>): Feature 
 });
 
 const STRIKE = 450;
+const CLUSTER = "cluster:";
 const boltPoint = ({ longitude, latitude }: Bolt, properties: Record<string, unknown>): Feature => ({
   type: "Feature",
   properties,
   geometry: { type: "Point", coordinates: [longitude, latitude] }
 });
-const cameraPoint = ({ id, title, live, icon, longitude, latitude }: Camera): Feature => ({
+/** Câmeras e canais são milhares: de longe, só pontos de luz. O resto já nasce com ícone. */
+const cameraPoint = ({ id, title, icon, longitude, latitude }: Camera): Feature => ({
   type: "Feature",
-  properties: { id, kind: icon ?? (live ? "camera" : "webcam"), label: title, importance: live ? 2 : 1 },
+  properties: {
+    id,
+    label: title,
+    importance: 1,
+    fade: 1,
+    ...(!icon || icon === "tv" ? { dot: icon ? TV.color : CAMERA.color, icon: icon ?? "camera" } : { orb: icon, size: ORB_SIZES[icon] ?? 0.72 })
+  },
   geometry: { type: "Point", coordinates: [longitude, latitude] }
 });
+const ORB_SIZES: Record<string, number> = { waiting: 0.55, wet: 0.55, dry: 0.55, party: 0.8 };
+
+/** Raio do ícone na tela, em pixels, com tamanho 1. */
+const ORB = 15;
+const GLOW = 48;
+/** Até esta distância, em pixels, os eventos vizinhos viram um só. */
+const CROWD = 25;
+/** Mais perto que isto ninguém se junta, e todo evento ganha ícone. */
+const CLOSE_ZOOM = 2.6;
+const HOME: [number, number] = [-50, -12];
+const spinning = new Image();
+spinning.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 24 24">${KINDS.storm.symbol}</svg>`)}`;
 
 /** O mapa aumenta o globo perto dos polos com o mesmo zoom: isto desconta o aumento. */
 const polarZoom = (latitude: number) => Math.log2(Math.max(0.1, Math.cos((latitude * Math.PI) / 180)));
@@ -118,6 +141,8 @@ const polarZoom = (latitude: number) => Math.log2(Math.max(0.1, Math.cos((latitu
 /** Tudo que conversa com o MapLibre. O React só diz o que mostrar. */
 export class WorldMap {
   private readonly map: MapLibreMap;
+  private readonly earth = new Earth();
+  private readonly overlay: Overlay;
   private readonly nightTimer: number;
   private readonly stationTimer: number;
   private aurora?: Aurora;
@@ -139,24 +164,29 @@ export class WorldMap {
   private playing?: string;
   private lightning = false;
   private strikeTimer?: number;
-  private visible: Record<LayerId, boolean> = { night: true, aurora: true, station: true, plates: false, tracks: true };
+  private visible: Record<LayerId, boolean> = { night: true, cities: true, aurora: true, station: true, plates: false, tracks: true };
   private platesLoaded = false;
   private place?: Place;
   /** O momento mostrado ao voltar no tempo. */
   private at?: number;
-  private wind?: WindLayer;
+  private wind = false;
+  private beaches: Beach[] = [];
+  /** O zoom, como no equador, em que os amontoados foram calculados. */
+  private groupedAt = 0;
 
   constructor(
     container: HTMLElement,
     projection: Projection,
-    handlers: { onReady: () => void; onPick: (id: string) => void; onTap: () => void; onMove: (tiles: string) => void; onDrop: (place: Place) => void; onPlace: (place: TappedPlace) => void }
+    handlers: { onReady: () => void; onPick: (id: string) => void; onTap: () => void; /** `away`: a pessoa chegou perto de algum lugar. */ onMove: (tiles: string, away: boolean) => void; onDrop: (place: Place) => void; onPlace: (place: TappedPlace) => void }
   ) {
     this.map = new MapLibreMap({
       container,
       style: mapStyle(projection),
-      center: [-52, 2],
+      center: HOME,
       zoom: 1,
       minZoom: 0.3,
+      // Mais que isto não se vê, e cada quadro custaria mais que o dobro em alguns celulares.
+      pixelRatio: Math.min(devicePixelRatio, 2),
       maxZoom: 18,
       maxPitch: 60,
       attributionControl: false,
@@ -165,6 +195,12 @@ export class WorldMap {
 
     // Falha em um bloco do mapa não derruba o resto: ele tenta de novo ao mover.
     this.map.on("error", (event) => console.warn("Mapa:", event.error?.message));
+    // De novo a cada estilo: o celular pode tomar a memória de vídeo de um app parado, e o mapa se refaz sem as camadas próprias.
+    this.map.on("style.load", () => {
+      this.map.addLayer(this.earth.ground, "states");
+      this.map.addLayer(this.earth.air, "states");
+    });
+    this.overlay = new Overlay(this.map, this.earth.projector);
     this.map.once("style.load", () => {
       void this.addIcons().then(() => {
         this.ready = true;
@@ -172,7 +208,7 @@ export class WorldMap {
         this.paintSky();
         this.paintShape();
         this.paintFilm();
-        (Object.keys(LAYERS) as LayerId[]).forEach((layer) => this.setLayer(layer, this.visible[layer]));
+        (Object.keys(this.visible) as LayerId[]).forEach((layer) => this.setLayer(layer, this.visible[layer]));
         handlers.onReady();
       });
     });
@@ -180,6 +216,7 @@ export class WorldMap {
     this.map.on("click", (event) => {
       handlers.onTap();
       const id = this.hit(event.point.x, event.point.y);
+      if (id?.startsWith(CLUSTER)) return this.openCluster(id.slice(CLUSTER.length));
       // A câmera aberta de dentro de um evento já está na ficha.
       if (id && (this.cameras || id !== this.camera?.id)) return handlers.onPick(id);
       const place = event.lngLat.wrap();
@@ -189,13 +226,16 @@ export class WorldMap {
       const water = this.map.queryRenderedFeatures(event.point, { layers: ["water"] }).length > 0;
       handlers.onPlace({ latitude: place.lat, longitude: place.lng, water });
     });
-    this.map.on("moveend", () => handlers.onMove(this.tiles()));
+    this.map.on("moveend", () => handlers.onMove(this.tiles(), this.flatZoom() > 3));
+    this.map.on("zoom", () => {
+      if (Math.abs(this.flatZoom() - this.groupedAt) > 0.18 && !this.cameras && !this.radios) this.paint();
+    });
     this.map.on("mousemove", (event) => {
       this.map.getCanvas().style.cursor = this.hit(event.point.x, event.point.y) ? "pointer" : "";
     });
     this.nightTimer = window.setInterval(() => {
       if (!container.offsetParent) return;
-      this.source("night")?.setData(nightSide());
+      this.map.triggerRepaint();
       this.paintSky();
     }, NIGHT_REFRESH);
     this.stationTimer = window.setInterval(() => {
@@ -207,7 +247,7 @@ export class WorldMap {
     clearInterval(this.nightTimer);
     clearInterval(this.stationTimer);
     clearTimeout(this.strikeTimer);
-    this.wind?.remove();
+    this.overlay.remove();
     this.map.remove();
   }
 
@@ -226,13 +266,19 @@ export class WorldMap {
 
   setLayer(layer: LayerId, visible: boolean): void {
     this.visible[layer] = visible;
+    if (layer === "night" || layer === "cities") {
+      // Ao voltar no tempo, a noite de agora não diz nada.
+      this.earth[layer] = visible && !(layer === "night" && this.at !== undefined);
+      this.map.triggerRepaint();
+      return;
+    }
     if (!this.ready) return;
     if (layer === "plates" && visible && !this.platesLoaded) {
       this.platesLoaded = true;
       this.source("plates")?.setData("/plates.json");
     }
     const alone = this.rippling || this.shape || this.radios || this.lightning || this.wind || this.at !== undefined;
-    const shown = visible && !(layer === "night" && (this.film?.below === "states" || this.wind || this.at !== undefined)) && !((layer === "station" || layer === "aurora") && alone);
+    const shown = visible && !((layer === "station" || layer === "aurora") && alone);
     LAYERS[layer].forEach((id) => this.map.getLayer(id) && this.map.setLayoutProperty(id, "visibility", shown ? "visible" : "none"));
   }
 
@@ -253,13 +299,32 @@ export class WorldMap {
     this.paint();
   }
 
-  /** Os riscos do vento, com o mapa escurecido por baixo. */
   setWind(field?: WindField): void {
-    if (!this.ready) return;
-    this.wind?.remove();
-    this.wind = field && new WindLayer(this.map, field);
-    this.map.setLayoutProperty("dim", "visibility", field ? "visible" : "none");
+    this.wind = field !== undefined;
+    this.overlay.setWind(field);
     this.refreshSky();
+  }
+
+  /** O que combina com a camada escolhida: a Terra escurece para a chuva, o mar ou os raios aparecerem. */
+  setTone(tone: Tone): void {
+    this.earth.tone = tone;
+    this.map.triggerRepaint();
+  }
+
+  /** Adianta ou atrasa o sol, em milissegundos. */
+  setShift(shift: number): void {
+    this.earth.shift = shift;
+    this.map.triggerRepaint();
+  }
+
+  setSpot(place?: Place): void {
+    this.overlay.setSpot(place);
+  }
+
+  setBeaches(beaches: Beach[]): void {
+    if (beaches.length === 0 && this.beaches.length === 0) return;
+    this.beaches = beaches;
+    this.paint();
   }
 
   private refreshSky(): void {
@@ -332,6 +397,9 @@ export class WorldMap {
         }))
       )
     );
+    if (!this.radios) return;
+    const on = this.radios.find(({ id }) => id === this.playing);
+    this.overlay.setPulses(on ? [{ longitude: on.longitude, latitude: on.latitude, color: "#ffffff", size: 7, reach: 28 }] : []);
   }
 
   /** Blocos do mapa que estão na tela, como "4/5/8,4/6/8". De longe, vem vazio. */
@@ -447,8 +515,6 @@ export class WorldMap {
     if (!this.ready) return;
     // As áreas coloridas dos avisos esconderiam as imagens: fica só o contorno delas.
     this.map.setPaintProperty("alert-fill", "fill-opacity", film ? 0 : ALERT_OPACITY);
-    // A foto de satélite já mostra onde é noite.
-    this.setLayer("night", this.visible.night);
   }
 
   showFrame(index: number): void {
@@ -457,12 +523,16 @@ export class WorldMap {
     const { frames, opacity } = this.film;
     this.addFrame(index);
     frames.forEach((_, i) => {
-      if (this.map.getLayer(`film-${i}`)) this.map.setPaintProperty(`film-${i}`, "raster-opacity", i === index ? opacity : 0);
+      // A anterior continua por baixo: enquanto a nova surge, não aparece um buraco. A chuva é transparente e só troca.
+      const under = this.film?.solid && i === index - 1;
+      if (this.map.getLayer(`film-${i}`)) this.map.setPaintProperty(`film-${i}`, "raster-opacity", i === index || under ? opacity : 0);
     });
   }
 
   /** Baixa todas as imagens antes de começar o filme, para ele não piscar. */
   async preloadFilm(): Promise<void> {
+    // O filme só entra no mapa quando o globo termina de virar.
+    for (let i = 0; i < 40 && !this.filmPainted; i++) await new Promise((resolve) => setTimeout(resolve, 150));
     if (!this.film || !this.ready || !this.filmPainted) return;
     this.film.frames.forEach((_, index) => this.addFrame(index));
     await Promise.race([this.map.once("idle"), new Promise((resolve) => setTimeout(resolve, 12_000))]);
@@ -479,9 +549,11 @@ export class WorldMap {
     copy.width = width * scale;
     copy.height = height * scale;
     // O conteúdo do mapa só pode ser lido no mesmo instante em que é desenhado.
-    const drawn = this.map.once("render").then(() =>
-      copy.getContext("2d")!.drawImage(canvas, padding.left * scale, padding.top * scale, copy.width, copy.height, 0, 0, copy.width, copy.height)
-    );
+    const drawn = this.map.once("render").then(() => {
+      const context = copy.getContext("2d")!;
+      context.drawImage(canvas, padding.left * scale, padding.top * scale, copy.width, copy.height, 0, 0, copy.width, copy.height);
+      this.overlay.copyTo(context, padding.left, padding.top, width, height);
+    });
     this.map.triggerRepaint();
     await drawn;
     return copy;
@@ -497,10 +569,21 @@ export class WorldMap {
     this.map.flyTo({ center: [longitude, latitude], zoom: near, padding, duration: prefersReducedMotion() ? 0 : 1200 });
   }
 
-  /** O globo inteiro, com este lado para a frente. */
-  turnTo({ longitude, latitude }: Place, padding: Padding): void {
-    const tilt = Math.max(-35, Math.min(35, latitude));
-    this.flyToPlace(longitude, tilt, padding, this.globeZoom(padding) + polarZoom(tilt));
+  /** O globo inteiro, com este lado para a frente. Com `closer`, algumas vezes maior. */
+  turnTo({ longitude, latitude }: Place, padding: Padding, closer = 1): void {
+    const tilt = Math.max(-60, Math.min(60, latitude));
+    this.flyToPlace(longitude, tilt, padding, this.globeZoom(padding) + polarZoom(tilt) + Math.log2(closer));
+  }
+
+  /** O zoom que dá este tamanho de globo no equador. */
+  private flatZoom(): number {
+    return this.map.getZoom() - polarZoom(this.map.getCenter().lat);
+  }
+
+  private openCluster(id: string): void {
+    const lead = this.events.find((event) => event.id === id);
+    if (!lead) return;
+    this.map.flyTo({ center: [lead.longitude, lead.latitude], zoom: Math.max(CLOSE_ZOOM + 0.2, this.flatZoom() + 1) + polarZoom(lead.latitude), duration: prefersReducedMotion() ? 0 : 1100 });
   }
 
   flyToCamera({ longitude, latitude }: Camera, padding: Padding): void {
@@ -520,8 +603,8 @@ export class WorldMap {
 
   home(padding: Padding): void {
     this.map.flyTo({
-      center: [-52, 2],
-      zoom: this.globeZoom(padding),
+      center: HOME,
+      zoom: this.globeZoom(padding) + polarZoom(HOME[1]),
       bearing: 0,
       pitch: 0,
       padding,
@@ -577,19 +660,18 @@ export class WorldMap {
       [x - TAP_TOLERANCE, y - TAP_TOLERANCE],
       [x + TAP_TOLERANCE, y + TAP_TOLERANCE]
     ];
-    if (this.radios) {
-      const far = ({ geometry }: Feature) => {
-        const at = this.map.project((geometry as Point).coordinates as [number, number]);
-        return Math.hypot(at.x - x, at.y - y);
-      };
-      const [radio] = this.map.queryRenderedFeatures(box, { layers: ["radios"] }).sort((a, b) => far(a) - far(b));
-      return radio && String(radio.properties.id);
-    }
+    const layers = this.radios ? ["radio-dots", "radio-halo", "radio-on"] : ["station", "orbs", "glow", "cluster", "camera-halo", "camera-dots", "camera-icons", "tags"];
+    const far = ({ geometry, properties }: Feature) => {
+      const at = this.map.project((geometry as Point).coordinates as [number, number]);
+      // Entre dois encostados, o ícone ganha do ponto.
+      return Math.hypot(at.x - x, at.y - y) - (properties?.orb || properties?.count ? 6 : 0);
+    };
     const [best] = this.map
-      .queryRenderedFeatures(box, { layers: ["station", "quakes", "icons"] })
-      .sort((a, b) => Number(b.properties.importance) - Number(a.properties.importance));
+      .queryRenderedFeatures(box, { layers })
+      .map((feature) => ({ feature, away: far(feature) }))
+      .sort((a, b) => a.away - b.away || Number(b.feature.properties.importance) - Number(a.feature.properties.importance));
     // Os avisos cobrem estados inteiros: tocar neles abre o lugar, e a ficha diz qual aviso vale ali.
-    return best && String(best.properties.id);
+    return best && best.away < 26 ? String(best.feature.properties.id) : undefined;
   }
 
   private paint(): void {
@@ -598,23 +680,50 @@ export class WorldMap {
     if (this.radios) return ["events", "alerts", "tracks", "selected"].forEach((id) => this.source(id)?.setData(EMPTY));
     if (this.cameras) return this.paintCameras(this.cameras);
     const now = this.at ?? Date.now();
-    // O mais importante por último, para ficar por cima.
-    const painted = this.rippling ? this.events.filter(({ id }) => id === this.selected?.id) : [...this.events].reverse();
-    const features = painted.filter((event) => !event.area).map((event) =>
-      point(event, {
-        id: event.id,
-        kind: event.kind,
-        magnitude: event.magnitude ?? 0,
-        label: event.kind === "quake" ? magnitudeText(event.magnitude) : event.kind === "flood" || event.kind === "drought" ? `${event.title}: ${event.place ?? ""}` : event.title,
-        color: eventColor(event),
-        importance: importance(event),
-        recent: now - Date.parse(event.time) < DAY,
-        fade: this.at !== undefined && event.kind === "quake" ? 1 - (0.85 * (now - Date.parse(event.time))) / QUAKE_LINGER : 1
-      })
-    );
+    const painted = this.rippling ? this.events.filter(({ id }) => id === this.selected?.id) : this.events;
+    const zoom = this.flatZoom();
+    this.groupedAt = zoom;
+    const near = zoom > CLOSE_ZOOM;
+    // Mais longe que isto, um ponto cobre o vizinho.
+    const reach = near || this.at !== undefined ? 0 : (CROWD * 360) / (512 * 2 ** zoom);
+    const groups = reach > 0 ? groupEvents(painted, reach, this.selected?.id) : painted.map((lead) => ({ lead, items: [lead] }));
+    const pulses: Pulse[] = [];
+    const features = groups.map(({ lead: event, items }) => {
+      const color = eventColor(event);
+      const common = { id: event.id, importance: importance(event), color, fade: 1 };
+      if (items.length > 1) {
+        const radius = 11 + Math.min(6, items.length / 5);
+        return point(event, { ...common, id: `${CLUSTER}${event.id}`, count: items.length, radius, glow: this.glow(color), size: (radius * 4.6) / GLOW });
+      }
+      const chosen = event.id === this.selected?.id;
+      const recent = event.kind === "quake" && now - Date.parse(event.time) < DAY;
+      const magnitude = event.magnitude ?? 0;
+      if (chosen || isStrong(event) || (near && this.at === undefined)) {
+        if (chosen || isStrong(event)) pulses.push({ longitude: event.longitude, latitude: event.latitude, color, size: chosen ? 19 : ORB, reach: 22, spinning: event.kind === "storm" ? spinning : undefined });
+        return point(event, {
+          ...common,
+          importance: common.importance + (chosen ? 40 : 10),
+          orb: event.kind === "quake" ? `quake-${color}` : event.kind === "alert" ? `alert-${event.level ?? 1}` : event.kind,
+          size: chosen ? 19 / ORB : 1,
+          label: event.kind === "quake" ? "" : event.kind === "flood" || event.kind === "drought" ? `${event.title}: ${event.place ?? ""}` : event.title,
+          ...(event.kind === "quake" ? { magnitude: magnitudeText(magnitude) } : {}),
+          fade: this.fade(event, now)
+        });
+      }
+      if (recent && this.at === undefined) pulses.push({ longitude: event.longitude, latitude: event.latitude, color, size: 3, reach: (magnitude - 2) * 6 });
+      return point(event, { ...common, glow: this.glow(color), size: (event.kind === "quake" ? 15 + (magnitude - 4) * 9 : 26) / GLOW, fade: this.fade(event, now) });
+    });
+    this.overlay.setPulses(pulses);
     // Uma câmera aberta a partir de um evento aparece junto com ele.
     if (this.camera) features.push(cameraPoint(this.camera));
     features.push(...this.extras.map(cameraPoint));
+    features.push(
+      ...this.beaches.map(({ name, celsius, longitude, latitude }, index): Feature => ({
+        type: "Feature",
+        properties: { id: `beach-${name}`, importance: -index, label: `${Math.round(celsius)}°`, tag: this.tag(seaColor(celsius)) },
+        geometry: { type: "Point", coordinates: [longitude, latitude] }
+      }))
+    );
     this.source("events")?.setData(collection(features));
     this.source("alerts")?.setData(
       collection(
@@ -625,8 +734,7 @@ export class WorldMap {
             properties: {
               id: event.id,
               color: eventColor(event),
-              edge: event.level === 1 ? "#b58a00" : event.level === 2 ? "#c25a00" : "#8c0f10",
-              importance: importance(event),
+              strong: event.level === 3,
               selected: event.id === this.selected?.id
             },
             geometry: { type: "MultiPolygon", coordinates: event.area! }
@@ -645,21 +753,58 @@ export class WorldMap {
         )
       )
     );
-    if (this.place && !this.selected) {
-      const { longitude, latitude } = this.place;
-      this.source("selected")?.setData(collection([{ type: "Feature", properties: { magnitude: 4 }, geometry: { type: "Point", coordinates: [longitude, latitude] } }]));
-      return;
-    }
+    const chosen = this.place && !this.selected ? this.place : undefined;
     this.source("selected")?.setData(
-      this.selected && !this.selected.area ? collection([point(this.selected, { magnitude: this.selected.magnitude ?? 5.5 })]) : EMPTY
+      chosen ? collection([{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [chosen.longitude, chosen.latitude] } }]) : EMPTY
     );
+  }
+
+  /** Ao voltar no tempo, o terremoto vai se apagando. */
+  private fade(event: WorldEvent, now: number): number {
+    return this.at !== undefined && event.kind === "quake" ? 1 - (0.85 * (now - Date.parse(event.time))) / QUAKE_LINGER : 1;
+  }
+
+  /** Desenha uma imagem uma vez só e devolve o nome dela no mapa. */
+  private sprite(name: string, width: number, height: number, draw: (context: CanvasRenderingContext2D) => void): string {
+    if (this.map.hasImage(name)) return name;
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [width * 2, height * 2];
+    const context = canvas.getContext("2d")!;
+    context.scale(2, 2);
+    draw(context);
+    this.map.addImage(name, context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: 2 });
+    return name;
+  }
+
+  /** Um ponto de luz: miolo branco e a cor se espalhando em volta. */
+  private glow(color: string): string {
+    return this.sprite(`glow-${color}`, GLOW, GLOW, (context) => {
+      const light = context.createRadialGradient(GLOW / 2, GLOW / 2, 0, GLOW / 2, GLOW / 2, GLOW / 2);
+      for (const [at, tone] of [[0, "#fff"], [0.1, "#fff"], [0.17, color], [0.32, `${color}88`], [0.6, `${color}22`], [1, `${color}00`]] as const) light.addColorStop(at, tone);
+      context.fillStyle = light;
+      context.fillRect(0, 0, GLOW, GLOW);
+    });
+  }
+
+  /** A plaquinha com a temperatura da água. */
+  private tag(color: string): string {
+    return this.sprite(`tag-${color}`, 44, 28, (context) => {
+      context.beginPath();
+      context.roundRect(2, 2, 40, 24, 12);
+      context.fillStyle = "#0b1119e6";
+      context.fill();
+      context.strokeStyle = color;
+      context.lineWidth = 1.6;
+      context.stroke();
+    });
   }
 
   private paintCameras(cameras: Camera[]): void {
     this.source("events")?.setData(collection(cameras.map(cameraPoint)));
+    this.overlay.setPulses(this.camera ? [{ longitude: this.camera.longitude, latitude: this.camera.latitude, color: "#ffffff", size: 7, reach: 28 }] : []);
     this.source("alerts")?.setData(EMPTY);
     this.source("tracks")?.setData(EMPTY);
-    this.source("selected")?.setData(this.camera ? collection([{ ...cameraPoint(this.camera), properties: { magnitude: 5.5 } }]) : EMPTY);
+    this.source("selected")?.setData(this.camera ? collection([{ ...cameraPoint(this.camera), properties: {} }]) : EMPTY);
   }
 
   private paintSky(): void {
@@ -715,7 +860,7 @@ export class WorldMap {
     if (this.map.getSource(id)) return;
     this.map.addSource(id, { type: "raster", tiles: [image.tiles], tileSize: image.tileSize, maxzoom: image.maxZoom });
     this.map.addLayer(
-      { id, type: "raster", source: id, paint: { "raster-opacity": opacity, "raster-opacity-transition": { duration: 0 }, "raster-fade-duration": 0 } },
+      { id, type: "raster", source: id, paint: { "raster-opacity": opacity, "raster-opacity-transition": { duration: 350 }, "raster-fade-duration": 0 } },
       image.below
     );
   }
@@ -746,15 +891,24 @@ export class WorldMap {
   }
 
   private async addIcons(): Promise<void> {
+    const orbs: Array<[name: string, color: string, symbol: string]> = [
+      ...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const).map((kind): [string, string, string] => [kind, KINDS[kind].color, KINDS[kind].symbol]),
+      ...([1, 2, 3] as AlertLevel[]).map((level): [string, string, string] => [`alert-${level}`, ALERT_COLORS[level], KINDS.alert.symbol.replaceAll("currentColor", level === 3 ? "#fff" : "#2b1800")]),
+      ...[4, 4.5, 5, 6].map(quakeColor).map((color): [string, string, string] => [`quake-${color}`, color, ""]),
+      ...Object.entries({ station: STATION, camera: CAMERA, tv: TV, ...POINTS }).map(([kind, { color, symbol }]): [string, string, string] => [kind, color, symbol])
+    ];
     await Promise.all(
-      [...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const), ...(["station", "camera", "tv"] as const), ...(Object.keys(POINTS) as PointKind[])].map(async (kind) => {
-        const { color, symbol } = kind === "station" ? STATION : kind === "camera" ? CAMERA : kind === "tv" ? TV : kind in POINTS ? POINTS[kind as PointKind] : KINDS[kind as keyof typeof KINDS];
-        const image = new Image(72, 72);
+      orbs.map(async ([name, color, symbol]) => {
+        const image = new Image(112, 112);
         image.src = `data:image/svg+xml,${encodeURIComponent(
-          `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="${color}" stroke="#fff" stroke-width="2.5"/><g transform="translate(6 6)">${symbol}</g></svg>`
+          `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 56 56"><defs>` +
+            `<radialGradient id="g" cx=".34" cy=".26" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-opacity=".42"/></radialGradient>` +
+            `<radialGradient id="h"><stop offset=".5" stop-color="${color}" stop-opacity=".7"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient></defs>` +
+            `<circle cx="28" cy="28" r="28" fill="url(#h)"/><circle cx="28" cy="28" r="${ORB}" fill="${color}"/><circle cx="28" cy="28" r="${ORB}" fill="url(#g)"/>` +
+            `<g transform="translate(18.6 18.6) scale(.78)">${symbol}</g></svg>`
         )}`;
         await image.decode();
-        if (!this.map.hasImage(kind)) this.map.addImage(kind, image, { pixelRatio: 2 });
+        if (!this.map.hasImage(name)) this.map.addImage(name, image, { pixelRatio: 2 });
       })
     );
   }

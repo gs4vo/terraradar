@@ -4,7 +4,9 @@ import { fetchCamerasNear, fetchTopCameras } from "../lib/api";
 import { Camera, CAMERAS } from "../lib/cameras";
 import { nearby } from "../lib/nearby";
 import { WorldEvent } from "../lib/types";
-import { CameraBadge, WindyCredit } from "./Cameras";
+import { toneOf } from "../lib/tones";
+import { WindyCredit } from "./Cameras";
+import { Photo } from "./Photo";
 
 const FEW = 3;
 const MANY = 20;
@@ -28,7 +30,9 @@ export function NearbyCameras({ event, onPick }: { event: WorldEvent; onPick: (c
         {(open ? found : found.slice(0, FEW)).map(({ camera, km }) => (
           <li key={camera.id}>
             <button type="button" onClick={() => onPick(camera)}>
-              <CameraBadge />
+              <span className="thumb" style={toneOf(camera.title)}>
+                <Photo src={camera.photo} />
+              </span>
               <span>
                 <b>{camera.title}</b>
                 <small>

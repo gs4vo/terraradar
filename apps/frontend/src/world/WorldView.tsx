@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ShareDialog } from "../ShareDialog";
+import { forecastQuery } from "../weather/forecastQuery";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { cityAt, fetchCameras, fetchHistory, fetchLightning, fetchPasses, fetchRadios, fetchRainReports, fetchShapes, fetchSpace, fetchSky, fetchTopCameras, fetchWind, fetchWorld, roundCoordinate } from "../lib/api";
-import { bestFirst, Camera, CameraFilter, CAMERA_FILTERS, CAMERAS, join, matches, STATION_CAMERA, surprise, WINDY_GROUPS } from "../lib/cameras";
+import { cityAt, fetchBeaches, fetchCameras, fetchHistory, fetchLightning, fetchPasses, fetchRadios, fetchRainReports, fetchShapes, fetchSpace, fetchSky, fetchTopCameras, fetchWind, fetchWorld, roundCoordinate } from "../lib/api";
+import { Camera, CameraFilter, CAMERA_FILTERS, CAMERAS, join, matches, STATION_CAMERA, surprise, WINDY_GROUPS } from "../lib/cameras";
 import { defaultCity } from "../lib/cities";
 import { Bolt, Lightning, merge } from "../lib/lightning";
+import { highlights } from "../lib/grouping";
 import { eventsAt } from "../lib/history";
 import { hasPlace } from "../lib/nearby";
 import { newYearNear } from "../lib/newYear";
@@ -21,14 +23,13 @@ import { readStored, writeStored } from "../lib/storage";
 import { City, Forecast, WorldEvent, WorldEventKind, WorldSnapshot } from "../lib/types";
 import { useSlot } from "../lib/useSlot";
 import { makesWaves, wavesNow } from "../lib/waves";
-import { ago, EventFilter, isInPeriod, KINDS, Period, sortEvents, stamp, subtitle } from "../lib/worldEvents";
-import { CameraDetail, CameraList, WindyCredit } from "./Cameras";
+import { ago, eventColor, EventFilter, isInPeriod, KINDS, Period, sortEvents, stamp, subtitle } from "../lib/worldEvents";
+import { CameraDetail, CameraPanel, WindyCredit } from "./Cameras";
 import { BackChip, Chip } from "./Chips";
 import { EventBadge } from "./EventBadge";
 import { EventDetail } from "./EventDetail";
-import { FilmBar, FilmKind } from "./FilmBar";
 import { HistoryBar } from "./HistoryBar";
-import { LegendBar } from "./LegendBar";
+import { Highlights } from "./Highlights";
 import { LightningPanel } from "./LightningPanel";
 import { Ground } from "./live/Ground";
 import { LIVE_TITLES, LiveKind } from "./live/live";
@@ -37,15 +38,19 @@ import { Party } from "./live/Party";
 import { People } from "./live/People";
 import { Space } from "./live/Space";
 import { NearbyCameras } from "./NearbyCameras";
-import { briefHeight, HALF_FRACTION, isWide, PANEL_WIDTH, PEEK_HEIGHT, SheetState } from "./panel";
+import { briefHeight, halfHeight, isWide, PANEL_WIDTH, PEEK_HEIGHT, SheetState } from "./panel";
 import { PlacePanel } from "./PlacePanel";
 import { QuakeWaves } from "./QuakeWaves";
-import { LocalRadio, RadioBar, RadioList } from "./Radios";
+import { LocalRadio, RadioBar, RadioPanel } from "./Radios";
 import { Sheet } from "./Sheet";
+import { CloudsPanel } from "./sky/Clouds";
+import { RainPanel } from "./sky/Rain";
+import { SeaPanel } from "./sky/Sea";
+import { WindPanel } from "./sky/Wind";
 import { StationDetail } from "./StationDetail";
 import { Stories } from "./Stories";
 import { storyImage } from "./storyImage";
-import { TvDetail, TvList } from "./Tv";
+import { TvDetail, TvPanel } from "./Tv";
 import { ShapeDetail, ShapeList } from "./WhatIf";
 import { LayerId, Padding, Projection, STATION_ID, TappedPlace, WorldMap } from "./WorldMap";
 
@@ -65,12 +70,25 @@ const LIVE = [
 ] as const;
 const PANELS = { ocean: Ocean, ground: Ground, space: Space, people: People };
 /** O que o botão Tempo mostra no mapa, uma coisa de cada vez. */
-type Weather = FilmKind | "wind" | "sea" | "lightning";
+type Weather = (typeof WEATHER)[number][0];
+/** A luz que cada camada pede da Terra. */
+const TONES = { radar: "rain", wind: "plain", satellite: "clouds", lightning: "lights", sea: "sea" } as const;
+/** A cor que ilumina o alto do painel. */
+const COLORS = {
+  radar: "#3d9bff", wind: "#7fa8d8", satellite: "#9aa9c9", lightning: "#ffb52e", sea: "#1fb5b0",
+  cameras: "#24c9a0", radio: "#e0489f", tv: "#5a8cff",
+  ocean: "#2a9fd6", ground: "#8fae6b", space: "#8b63ea", people: "#ffa23d", party: "#f0b429"
+};
+/** Quanto o globo cresce ao virar para um item de uma faixa. */
+const CLOSER = 1.35;
+const minuteOfDay = (time: number) => new Date(time).getHours() * 60 + new Date(time).getMinutes();
+const clockText = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 const PAST_LIST = 40;
 const FILTERS = ["all", ...(Object.keys(KINDS) as WorldEventKind[])] as const;
 const SOLAR_STORMS = ["", "fraca", "moderada", "forte", "severa", "extrema"];
 const LAYER_LABELS: Array<[LayerId, string]> = [
-  ["night", "Dia e noite agora"],
+  ["night", "Dia e noite"],
+  ["cities", "Luzes das cidades"],
   ["aurora", "Aurora"],
   ["station", "Estação Espacial"],
   ["plates", "Placas tectônicas"],
@@ -80,7 +98,7 @@ const LAYER_LABELS: Array<[LayerId, string]> = [
 const padding = (state: SheetState): Padding =>
   isWide()
     ? { left: PANEL_WIDTH, top: 60, bottom: 0, right: 0 }
-    : { left: 0, right: 0, top: 70, bottom: state === "peek" ? PEEK_HEIGHT : state === "brief" ? briefHeight(innerHeight) : innerHeight * HALF_FRACTION };
+    : { left: 0, right: 0, top: 70, bottom: state === "peek" ? PEEK_HEIGHT : state === "brief" ? briefHeight(innerHeight) : halfHeight(innerHeight) };
 
 function storedWorld(): WorldSnapshot | undefined {
   const stored = readStored<WorldSnapshot>("world");
@@ -89,6 +107,7 @@ function storedWorld(): WorldSnapshot | undefined {
 
 export default function WorldView({ hidden }: { hidden: boolean }) {
   const now = useSlot(MINUTE);
+  const city = readStored<City>("city") ?? defaultCity();
   const { data, isError } = useQuery({
     queryKey: ["world"],
     queryFn: async ({ signal }) => {
@@ -132,6 +151,13 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     staleTime: 30 * MINUTE,
     refetchInterval: 30 * MINUTE,
     enabled: windOn && !hidden
+  });
+  const { data: forecast, isError: forecastFailed } = useQuery({ ...forecastQuery(city), enabled: (weather === "radar" || windOn) && !hidden });
+  const { data: beaches, isError: beachesFailed } = useQuery({
+    queryKey: ["beaches"],
+    queryFn: ({ signal }) => fetchBeaches(signal),
+    staleTime: 60 * MINUTE,
+    enabled: weather === "sea" && !hidden
   });
 
   // Undefined fora do modo câmeras.
@@ -187,8 +213,16 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const story = tour?.stories[tour.index];
 
   const [sheet, setSheet] = useState<SheetState>("peek");
+  const sheetRef = useRef(sheet);
+  useEffect(() => {
+    sheetRef.current = sheet;
+  }, [sheet]);
+  /** Perto de algum lugar: aparece o botão de voltar ao globo inteiro. */
+  const [away, setAway] = useState(false);
+  /** Minuto do dia escolhido para ver onde o sol estaria. Sem ele, vale agora. */
+  const [clock, setClock] = useState<number>();
   const [projection, setProjection] = useState<Projection>("globe");
-  const [layers, setLayers] = useState<Record<LayerId, boolean>>({ night: true, aurora: true, station: true, plates: false, tracks: true });
+  const [layers, setLayers] = useState<Record<LayerId, boolean>>({ night: true, cities: true, aurora: true, station: true, plates: false, tracks: true });
   const [layersOpen, setLayersOpen] = useState(false);
   const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "failed">("loading");
 
@@ -278,12 +312,22 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
   const [tvOn, setTvOn] = useState(false);
   const [channel, setChannel] = useState<TvChannel>();
+  const [watching, setWatching] = useState(false);
   const [tvFilter, setTvFilter] = useState<TvFilter>("all");
   const [tvSearch, setTvSearch] = useState("");
   const { data: allChannels, isError: tvFailed } = useQuery({ queryKey: ["tv"], queryFn: loadChannels, staleTime: Infinity, enabled: tvOn || place !== undefined });
   const channels = useMemo(() => allChannels && find(allChannels, tvFilter, tvSearch), [allChannels, tvFilter, tvSearch]);
+  // A TV já liga mostrando um canal; assistir é com a pessoa.
+  const onScreen = tvOn ? (channel ?? channels?.[0]) : undefined;
   const tvPoints = useMemo(() => channels?.map(asPoint) ?? [], [channels]);
   const placeChannels = useMemo(() => (place && placeCity ? channelsFrom(allChannels, placeCity.countryCode, place) : []), [allChannels, place, placeCity]);
+  const beachesRef = useRef(beaches);
+  useEffect(() => {
+    beachesRef.current = beaches;
+  }, [beaches]);
+  /** Vira o globo para um item de uma faixa, sem mudar o painel. */
+  const turnTo = useCallback((place: Place) => mapRef.current?.turnTo(place, padding(sheetRef.current), CLOSER), []);
+  const visitSpot = useCallback((place: Place) => mapRef.current?.turnTo(place, padding(sheetRef.current), 2.4), []);
   const channelsRef = useRef(allChannels);
   useEffect(() => {
     channelsRef.current = allChannels;
@@ -312,6 +356,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const pick = useCallback((id: string) => {
     // As respostas de quem contou se chove só informam: não abrem nada.
     if (id.startsWith("rain-")) return;
+    const beach = beachesRef.current?.find(({ name }) => id === `beach-${name}`);
+    if (beach) return visitSpot(beach);
     if (liveRef.current) {
       if (id !== STATION_ID) pickLive(id);
       return;
@@ -326,6 +372,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     if (chosenChannel) {
       radio.stop();
       setChannel(chosenChannel);
+      setWatching(true);
       setSheet("half");
       bodyRef.current?.scrollTo(0, 0);
       return;
@@ -339,7 +386,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     setSelectedId(chosen?.id === STATION_CAMERA ? STATION_ID : chosen ? undefined : id);
     setSheet("half");
     bodyRef.current?.scrollTo(0, 0);
-  }, [tune, pickLive]);
+  }, [tune, pickLive, visitSpot]);
 
   // Nos modos com pontos próprios, tocar fora deles não abre nada.
   const canPlaceRef = useRef(true);
@@ -370,7 +417,10 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
         },
         onPick: pick,
         onTap: () => setLayersOpen(false),
-        onMove: setTiles,
+        onMove: (next, far) => {
+          setTiles(next);
+          setAway(far);
+        },
         onDrop: (at) => setPlaced((current) => current && { ...current, at }),
         onPlace: visitPlace
       });
@@ -388,8 +438,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
   // Com a mancha ou os raios no mapa, os eventos só atrapalhariam.
   const clearMap = whatIf || lightningOn;
-  // O vento e o mar explicam os ciclones: só eles continuam no mapa.
-  const onlyStorms = windOn || weather === "sea";
+  // O tempo explica os ciclones: só eles continuam no mapa.
+  const onlyStorms = weather !== undefined;
   const onMap = useMemo(() => (clearMap ? [] : onlyStorms ? current.filter(({ kind }) => kind === "storm") : shown), [clearMap, onlyStorms, current, shown]);
   useEffect(() => {
     // Ao voltar no tempo, quem desenha é a barra do filme.
@@ -400,13 +450,19 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   useEffect(() => {
     if (mapStatus === "ready") mapRef.current?.setWind(windOn ? wind : undefined);
   }, [windOn, wind, mapStatus]);
+  useEffect(() => mapRef.current?.setTone(weather ? TONES[weather] : "plain"), [weather]);
+  useEffect(() => mapRef.current?.setBeaches(weather === "sea" ? (beaches ?? []) : []), [weather, beaches]);
+  // No mar, o ponto da cidade cobriria a temperatura da praia dela.
+  const weatherOn = weather !== undefined && weather !== "sea";
+  useEffect(() => mapRef.current?.setSpot(weatherOn ? { latitude: city.latitude, longitude: city.longitude } : undefined), [weatherOn, city.latitude, city.longitude]);
+  useEffect(() => mapRef.current?.setShift(clock === undefined ? 0 : (clock - minuteOfDay(now)) * MINUTE), [clock, now]);
   useEffect(() => mapRef.current?.setShape(placed?.shape, placed?.at), [placed]);
   useEffect(() => {
     const map = mapRef.current;
     if (live) map?.setCameras(livePoints, livePoints.find(({ id }) => id === livePick));
-    else if (tvOn) map?.setCameras(tvPoints, channel && asPoint(channel));
+    else if (tvOn) map?.setCameras(tvPoints, onScreen && asPoint(onScreen));
     else map?.setCameras(cameras?.filter(({ id }) => id !== STATION_CAMERA), camera);
-  }, [cameras, camera, tvOn, tvPoints, channel, live, livePoints, livePick]);
+  }, [cameras, camera, tvOn, tvPoints, onScreen, live, livePoints, livePick]);
   // Onde o sol nasce agora pode estar do outro lado do globo: vira para a primeira câmera, uma vez só.
   const sunrise = cameraFilter === "sun" && topCameras ? cameras?.[0] : undefined;
   const turnedRef = useRef(false);
@@ -454,6 +510,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     mapRef.current?.flyTo(target, padding("half"));
   }, [selectedId]);
 
+  const preloadFilm = useCallback(async () => mapRef.current?.preloadFilm(), []);
   const showFrame = useCallback((index: number) => mapRef.current?.showFrame(index), []);
   const showWaves = useCallback((minutes: number | undefined, replaying: boolean) => {
     const map = mapRef.current;
@@ -468,13 +525,19 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     setWhatIfFrom(undefined);
     setPlaced(undefined);
   };
-  const visitChannel = (next: TvChannel) => {
-    pick(next.id);
-    mapRef.current?.flyToPlace(next.longitude, next.latitude, padding("half"), 3.4);
+  const tuneTv = (next: TvChannel, watch = false) => {
+    setChannel(next);
+    if (watch) {
+      radio.stop();
+      setWatching(true);
+      setSheet((current) => (current === "peek" ? "half" : current));
+      bodyRef.current?.scrollTo(0, 0);
+    }
+    turnTo(next);
   };
   const surpriseTv = () => {
-    const next = surpriseChannel(channels ?? [], channel?.id);
-    if (next) visitChannel(next);
+    const next = surpriseChannel(channels ?? [], onScreen?.id);
+    if (next) tuneTv(next, true);
   };
   /** Câmeras, rádios, TV, tempo, volta no tempo e "E se fosse aqui?" nunca ficam ligados juntos. */
   const leaveModes = () => {
@@ -489,17 +552,18 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     if (replaying) setPeriod(7);
     setTvOn(false);
     setChannel(undefined);
+    setWatching(false);
     setTvFilter("all");
     setTvSearch("");
   };
-  const toggleLive = (kind: LiveKind) => {
+  const openLive = (kind: LiveKind) => {
+    if (live === kind) return;
     leaveModes();
     setSelectedId(undefined);
     bodyRef.current?.scrollTo(0, 0);
-    const next = live === kind ? undefined : kind;
-    setLive(next);
-    setSheet(next ? "half" : "peek");
-    mapRef.current?.home(padding(next ? "half" : "peek"));
+    setLive(kind);
+    setSheet("half");
+    mapRef.current?.home(padding("half"));
   };
   /** De um lugar da virada para a ficha dele, com câmera, rádio e TV. */
   const visitParty = useCallback(({ latitude, longitude }: Place) => {
@@ -510,49 +574,48 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     visitPlace({ latitude, longitude, water: false });
   }, [showPoints, visitPlace]);
   const turnToParty = useCallback((place: Place) => mapRef.current?.turnTo(place, padding("half")), []);
-  const toggleTv = () => {
+  const openTv = () => {
+    if (tvOn) return;
     leaveModes();
-    setTvOn(!tvOn);
+    setTvOn(true);
     setSelectedId(undefined);
-    setSheet(tvOn ? "peek" : "half");
+    setSheet("half");
     bodyRef.current?.scrollTo(0, 0);
-    mapRef.current?.home(padding(tvOn ? "peek" : "half"));
+    mapRef.current?.home(padding("half"));
   };
-  const toggleRadios = () => {
+  const openRadios = () => {
+    if (radiosOn) return;
     leaveModes();
-    setRadiosOn(!radiosOn);
+    setRadiosOn(true);
     setSelectedId(undefined);
-    setSheet(radiosOn ? "peek" : "half");
+    setSheet("half");
     bodyRef.current?.scrollTo(0, 0);
-    mapRef.current?.home(padding(radiosOn ? "peek" : "half"));
-  };
-  const visitRadio = (station: RadioStation) => {
-    tune(station);
-    bodyRef.current?.scrollTo(0, 0);
-    mapRef.current?.flyToPlace(station.longitude, station.latitude, padding("half"), 3.4);
+    mapRef.current?.home(padding("half"));
   };
   const surpriseRadioNow = () => {
     const next = surpriseRadio(radios ?? [], tuned?.id);
-    if (next) visitRadio(next);
+    if (next) tune(next);
   };
   const chooseWeather = (kind: Weather) => {
+    if (weather === kind) return;
     leaveModes();
     setSelectedId(undefined);
     bodyRef.current?.scrollTo(0, 0);
-    if (weather === kind) return setSheet("peek");
     setWeather(kind);
-    const state = kind === "lightning" ? "half" : "peek";
-    setSheet(state);
-    // Quase tudo fica bonito de longe; a chuva interessa em volta da cidade.
-    if (kind === "radar") mapRef.current?.flyToPlace(city.longitude, city.latitude, padding(state));
-    else mapRef.current?.home(padding(state));
+    setSheet("half");
+    const map = mapRef.current;
+    const space = padding("half");
+    // A chuva, o vento e os raios interessam em volta da cidade; as nuvens e o mar são bonitos de longe.
+    if (kind === "radar") map?.turnTo(city, space, 1.8);
+    else if (kind === "wind") map?.turnTo(city, space, 1.15);
+    else if (kind === "lightning") map?.turnTo(city, space, CLOSER);
+    else if (kind === "satellite") map?.turnTo({ latitude: -10, longitude: -62 }, space, 1.12);
+    else map?.turnTo({ latitude: -14, longitude: -40 }, space, 1.12);
   };
-  /** A seta do topo: das câmeras e canais volta para a escolha; dali, para o começo. */
+  /** A seta do topo volta para o começo. */
   const goBack = () => {
-    const inside = cameraFilter !== undefined || tvOn;
     leaveModes();
-    setSelectedId(undefined);
-    if (!inside) setMenu(undefined);
+    setMenu(undefined);
     showWorld();
   };
   const choosePeriod = (option: Period) => {
@@ -585,7 +648,6 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
     if (next) pick(next.id);
   };
 
-  const city = readStored<City>("city") ?? defaultCity();
   const startWhatIf = (shape?: DisasterShape) => {
     leaveModes();
     setMenu(undefined);
@@ -645,9 +707,11 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
 
   // No celular o menu passa da largura da tela: o botão escolhido precisa ficar à vista.
   useEffect(() => {
-    if (live) document.querySelector('.world-top .chips [aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
-  }, [live]);
+    document.querySelector('.world-top .chips [aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [live, cameraFilter, radiosOn, tvOn, weather]);
 
+  /** Só o globo volta ao tamanho inteiro; o que está aberto continua. */
+  const seeAll = () => mapRef.current?.home(padding(sheet));
   const showWorld = () => {
     setSelectedId(undefined);
     setPlace(undefined);
@@ -673,14 +737,37 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
   const eventShape = shapeable && selected && shapes ? shapeOf(selected, shapes) : undefined;
   const leavePlace = () => {
     setPlace(undefined);
-    setSheet("peek");
+    setSheet(weather ? "half" : "peek");
   };
   const LivePanel = PANELS[live && live !== "party" ? live : "ocean"];
   // O canal aberto a partir de um lugar, fora do modo TV.
   const placeChannel = !tvOn && place ? channel : undefined;
   const placeName = placeCity?.name ?? (place?.water ? "Em alto-mar" : naming ? "Um instante…" : "Longe de cidades");
+  /** Nada escolhido por cima: o painel é o do modo. */
+  const nothingOpen = !selectedId && !selected && !camera && !place;
+  const listing = nothingOpen && !live && !whatIf && !tvOn && !radiosOn && !cameras && !weather && !replaying;
+  const best = useMemo(() => highlights(current, now), [current, now]);
+  const mode = live ?? weather ?? (cameras ? "cameras" : radiosOn ? "radio" : tvOn ? "tv" : undefined);
+  const color = selected ? eventColor(selected) : place ? undefined : mode && COLORS[mode];
+  const weatherLabel = WEATHER.find(([kind]) => kind === weather)?.[2];
   const pending = !data || (!data.updatedAt && events.length === 0);
   const failing = data ? Object.values(data.sources).some((source) => !source.ok) : false;
+
+  const listHeader = (
+    <div className="sheet-header">
+      <h1>
+        {replaying ? "Últimos 30 dias" : `${shown.length} ${shown.length === 1 ? "evento" : "eventos"}`}
+        {!touched && !replaying && <small>Toque em qualquer lugar</small>}
+      </h1>
+      <div className="segmented" role="group" aria-label="Período">
+        {([1, 7, 30] as const).map((option) => (
+          <button key={option} type="button" aria-pressed={period === option} onClick={() => choosePeriod(option)}>
+            {option === 1 ? "24h" : `${option}d`}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <main className="world" hidden={hidden} data-stories={tour ? "" : undefined}>
@@ -694,8 +781,9 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
       )}
 
       <div className="world-top">
+        <div className="top-row">
+        {(menu || whatIf || live) && <BackChip onClick={goBack} />}
         <div className="chips" role="group" aria-label="O que ver no mapa">
-          {(menu || whatIf || live) && <BackChip onClick={goBack} />}
           {!menu && !whatIf && !live && (
             <>
               {rippling && !replaying && (
@@ -703,8 +791,20 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
                   Terremoto atravessando a Terra agora
                 </button>
               )}
+              <Chip icon="live" onClick={() => {
+                setMenu("live");
+                chooseCameras("all");
+              }}>
+                Ao vivo
+              </Chip>
+              <Chip icon="weather" onClick={() => {
+                setMenu("weather");
+                chooseWeather("radar");
+              }}>
+                Tempo
+              </Chip>
               {newYear && (
-                <button type="button" className="party-chip" onClick={() => toggleLive("party")}>
+                <button type="button" className="party-chip" onClick={() => openLive("party")}>
                   Virada {newYear}
                 </button>
               )}
@@ -713,53 +813,26 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
                   A Terra hoje
                 </button>
               )}
-              <Chip icon="live" onClick={() => setMenu("live")}>
-                Ao vivo
-              </Chip>
-              <Chip icon="weather" onClick={() => setMenu("weather")}>
-                Tempo
-              </Chip>
             </>
           )}
-          {menu === "live" && !cameraFilter && !tvOn && (
+          {menu === "live" && (
             <>
-              <Chip icon="camera" pressed={false} onClick={() => chooseCameras("all")}>
+              <Chip icon="camera" pressed={cameraFilter !== undefined} onClick={() => !cameraFilter && chooseCameras("all")}>
                 Câmeras
               </Chip>
-              <Chip icon="radio" pressed={radiosOn} onClick={toggleRadios}>
+              <Chip icon="radio" pressed={radiosOn} onClick={openRadios}>
                 Rádios
               </Chip>
-              <Chip icon="tv" pressed={false} onClick={toggleTv}>
+              <Chip icon="tv" pressed={tvOn} onClick={openTv}>
                 TV
               </Chip>
               {LIVE.map(([kind, icon, label]) => (
-                <Chip key={kind} icon={icon} pressed={live === kind} onClick={() => toggleLive(kind)}>
+                <Chip key={kind} icon={icon} pressed={live === kind} onClick={() => openLive(kind)}>
                   {label}
                 </Chip>
               ))}
             </>
           )}
-          {cameraFilter &&
-            CAMERA_FILTERS.map(([option, label]) => (
-              <Chip key={option} pressed={cameraFilter === option} onClick={() => chooseCameras(option)}>
-                {label}
-              </Chip>
-            ))}
-          {tvOn &&
-            TV_FILTERS.map(([option, label]) => (
-              <Chip
-                key={option}
-                pressed={tvFilter === option}
-                onClick={() => {
-                  setTvFilter(option);
-                  setChannel(undefined);
-                  setSheet("half");
-                  bodyRef.current?.scrollTo(0, 0);
-                }}
-              >
-                {label}
-              </Chip>
-            ))}
           {menu === "weather" &&
             WEATHER.map(([kind, icon, label]) => (
               <Chip key={kind} icon={icon} pressed={weather === kind} onClick={() => chooseWeather(kind)}>
@@ -767,24 +840,21 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               </Chip>
             ))}
         </div>
-        <RadioBar />
-        {filmKind && (
-          <FilmBar
-            key={filmKind}
-            kind={filmKind}
-            film={film}
-            failed={filmFailed}
-            now={now}
-            onFrame={showFrame}
-            onPreload={async () => mapRef.current?.preloadFilm()}
-          />
-        )}
-        {(weather === "wind" || weather === "sea") && <LegendBar kind={weather} wind={wind} failed={windFailed} />}
+        </div>
+        {!radiosOn && <RadioBar />}
         {replaying && <HistoryBar history={history} failed={historyFailed} jump={jump} onAt={showPast} />}
       </div>
 
       <div className="map-tools">
-        <div>
+        <button type="button" aria-label="Ajustes do globo" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></svg>
+        </button>
+        {away && (
+          <button type="button" aria-label="Ver o mundo inteiro" onClick={seeAll}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18" /></svg>
+          </button>
+        )}
+        <div className="zoom-tools">
           <button type="button" aria-label="Aproximar" onClick={() => mapRef.current?.zoom(1)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           </button>
@@ -792,12 +862,6 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
           </button>
         </div>
-        <button type="button" aria-label="Camadas do mapa" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" /></svg>
-        </button>
-        <button type="button" aria-label="Ver o mundo inteiro" onClick={showWorld}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18" /></svg>
-        </button>
       </div>
       {layersOpen && (
         <div className="layers-panel">
@@ -818,6 +882,20 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               />
             </label>
           ))}
+          {layers.night && !replaying && (
+            <div className="sun-clock">
+              <p>
+                <label htmlFor="sun-clock">Onde o sol está às</label>
+                <output>{clockText(clock ?? minuteOfDay(now))}</output>
+              </p>
+              <input id="sun-clock" type="range" min={0} max={1439} step={5} value={clock ?? minuteOfDay(now)} onChange={(event) => setClock(Number(event.target.value))} />
+              {clock !== undefined && (
+                <button type="button" onClick={() => setClock(undefined)}>
+                  Voltar para agora
+                </button>
+              )}
+            </div>
+          )}
           {sky && sky.station.length > 0 && layers.station && (
             <button
               type="button"
@@ -847,6 +925,8 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
         state={sheet}
         brief={place !== undefined && !selected && !beside && !placeChannel}
         onState={setSheet}
+        color={color}
+        lead={listing && !pending && best.length > 0 && !tour && <Highlights list={best} now={now} onShow={turnTo} onPick={(event) => pick(event.id)} />}
         header={
           live ? (
             <div className="sheet-header">
@@ -855,31 +935,6 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
           ) : whatIf ? (
             <div className="sheet-header">
               <h1>E se fosse aqui?</h1>
-            </div>
-          ) : tvOn ? (
-            <div className="sheet-header">
-              <h1>{channels ? `${channels.length} ${channels.length === 1 ? "canal" : "canais"}` : "TV do mundo"}</h1>
-              <button type="button" className="pill" onClick={surpriseTv} disabled={!channels?.length}>
-                Me surpreenda
-              </button>
-            </div>
-          ) : lightningOn ? (
-            <div className="sheet-header">
-              <h1>Raios agora</h1>
-            </div>
-          ) : radiosOn ? (
-            <div className="sheet-header">
-              <h1>Rádios do mundo</h1>
-              <button type="button" className="pill" onClick={surpriseRadioNow} disabled={!radios}>
-                Me surpreenda
-              </button>
-            </div>
-          ) : cameras ? (
-            <div className="sheet-header">
-              <h1>{cameras.length} {cameras.length === 1 ? "câmera" : "câmeras"}</h1>
-              <button type="button" className="pill" onClick={surpriseMe}>
-                Me surpreenda
-              </button>
             </div>
           ) : place && !selected ? (
             <div className="sheet-header">
@@ -894,21 +949,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               </button>
             </div>
           ) : (
-            <div className="sheet-header">
-              <h1>{replaying ? "Últimos 30 dias" : pending ? "Eventos" : `${shown.length} ${shown.length === 1 ? "evento" : "eventos"}`}{!touched && !replaying && !pending && <small>Toque em qualquer lugar</small>}</h1>
-              <div className="segmented" role="group" aria-label="Período">
-                {([1, 7, 30] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={period === option}
-                    onClick={() => choosePeriod(option)}
-                  >
-                    {option === 1 ? "24h" : `${option}d`}
-                  </button>
-                ))}
-              </div>
-            </div>
+            replaying && !selected && listHeader
           )
         }
       >
@@ -935,11 +976,26 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               <ShapeList shapes={shapes} failed={shapesFailed} city={city} onPick={placeShape} />
             )
           ) : tvOn ? (
-            channel && !hidden ? (
-              <TvDetail channel={channel} onBack={() => setChannel(undefined)} />
-            ) : (
-              <TvList key={tvFilter} channels={channels} failed={tvFailed} search={tvSearch} onSearch={setTvSearch} onPick={visitChannel} />
-            )
+            <TvPanel
+              channels={channels}
+              failed={tvFailed}
+              search={tvSearch}
+              onSearch={setTvSearch}
+              channel={onScreen}
+              watching={watching && !hidden}
+              onTune={tuneTv}
+              onOff={() => setWatching(false)}
+              onSurprise={surpriseTv}
+              filters={
+                <div className="kinds" role="group" aria-label="Tipo de canal">
+                  {TV_FILTERS.map(([option, label]) => (
+                    <button key={option} type="button" aria-pressed={tvFilter === option} onClick={() => setTvFilter(option)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              }
+            />
           ) : lightningOn ? (
             <LightningPanel
               data={lightning}
@@ -950,7 +1006,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               onVisit={(place, zoom) => mapRef.current?.flyToPlace(place.longitude, place.latitude, padding("half"), zoom)}
             />
           ) : radiosOn ? (
-            <RadioList stations={radios} failed={radiosFailed} city={city} onPick={visitRadio} />
+            <RadioPanel stations={radios} failed={radiosFailed} city={city} onShow={turnTo} onPlay={tune} onSurprise={surpriseRadioNow} />
           ) : selectedId === STATION_ID ? (
             <StationDetail points={sky?.station ?? []} backLabel={cameras && "Todas as câmeras"} onBack={() => setSelectedId(undefined)} />
           ) : camera ? (
@@ -971,13 +1027,22 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               <LocalRadio stations={radios} place={camera} onPick={tune} />
             </CameraDetail>
           ) : cameras ? (
-            <CameraList cameras={bestFirst(cameras, now)} now={now} onPick={pick} />
+            <>
+              <div className="kinds" role="group" aria-label="Tipo de câmera">
+                {CAMERA_FILTERS.map(([option, label]) => (
+                  <button key={option} type="button" aria-pressed={cameraFilter === option} onClick={() => chooseCameras(option)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <CameraPanel key={cameraFilter} cameras={cameras} now={now} onShow={(next) => next.id !== STATION_CAMERA && turnTo(next)} onPick={pick} onSurprise={surpriseMe} />
+            </>
           ) : selected ? (
             <EventDetail
               event={selected}
               all={events}
               now={now}
-              backLabel={place && `Voltar para ${placeCity?.name ?? "o lugar"}`}
+              backLabel={place ? `Voltar para ${placeCity?.name ?? "o lugar"}` : weatherLabel && `Voltar para ${weatherLabel}`}
               onBack={() => {
                 setSelectedId(undefined);
                 if (place) setSheet("brief");
@@ -1034,6 +1099,14 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
                 bodyRef.current?.scrollTo(0, 0);
               }}
             />
+          ) : filmKind === "radar" ? (
+            <RainPanel key="radar" city={city} forecast={forecast} forecastFailed={forecastFailed} film={film} failed={filmFailed} paused={hidden} onFrame={showFrame} onPreload={preloadFilm} />
+          ) : filmKind === "satellite" ? (
+            <CloudsPanel key="satellite" film={film} failed={filmFailed} paused={hidden} onFrame={showFrame} onPreload={preloadFilm} onVisit={visitSpot} />
+          ) : windOn ? (
+            <WindPanel city={city} forecast={forecast} wind={wind} failed={windFailed} onVisit={visitSpot} />
+          ) : weather === "sea" ? (
+            <SeaPanel city={city} beaches={beaches} failed={beachesFailed} onVisit={visitSpot} />
           ) : replaying ? (
             <>
               <p className="what-if-intro">Aperte o play ou arraste a barra. Estes foram os maiores do período:</p>
@@ -1048,6 +1121,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
             </>
           ) : (
             <>
+              {!pending && listHeader}
               {!pending && (
                 <div className="kinds" role="group" aria-label="Tipo de evento">
                   {FILTERS.filter((option) => option === "all" || option === filter || current.some((event) => event.kind === option)).map((option) => (
@@ -1078,7 +1152,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               </button>
             </>
           )}
-          {live || whatIf || radiosOn || tvOn || lightningOn || beside || place ? null : cameras ? (
+          {live || whatIf || radiosOn || tvOn || (weather && !selected) || beside || place ? null : cameras ? (
             !camera && (
               <>
                 <p className="note">Câmeras que os próprios donos deixam abertas para todos. Se uma sair do ar, tente mais tarde.</p>
@@ -1091,7 +1165,7 @@ export default function WorldView({ hidden }: { hidden: boolean }) {
               {failing && "Uma das fontes está fora do ar; mostramos os últimos dados dela. "}
               Terremotos a partir de magnitude 4 (USGS). Ciclones, vulcões e incêndios da NASA EONET, sem queimadas
               controladas. Avisos do INMET. Enchentes e secas do GDACS (ONU e Comissão Europeia), estimadas por computador.
-              Tsunamis e aurora da NOAA. Rota da Estação Espacial da NASA. Placas: Peter Bird (2003), Hugo Ahlenius e Nordpil.
+              Tsunamis e aurora da NOAA. Rota da Estação Espacial da NASA. Fotos da Terra da NASA. Placas: Peter Bird (2003), Hugo Ahlenius e Nordpil.
             </p>
           )}
         </div>
