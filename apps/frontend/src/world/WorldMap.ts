@@ -10,6 +10,7 @@ import { Film } from "../lib/film";
 import { DisasterShape, moveOutline } from "../lib/shapes";
 import { bearing, degreesBetween, Place, travel } from "../lib/sphere";
 import { nextLap, stationAt } from "../lib/station";
+import { CraftId, Orbits } from "../lib/space";
 import { AlertLevel, Aurora, SkySnapshot, StationPoint, WorldEvent } from "../lib/types";
 import { groupEvents, isStrong } from "../lib/grouping";
 import { Beach, seaColor, seaTile } from "../lib/sea";
@@ -66,6 +67,20 @@ export const STATION = {
     '<path d="M3 6h5v12H3zM16 6h5v12h-5zM3 12h5M16 12h5M8 12h8M10 9h4v6h-4z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>'
 };
 
+/** As outras naves que andam no globo, em Espaço. */
+export const CRAFTS: Record<CraftId, { color: string; symbol: string; label: string }> = {
+  tiangong: {
+    color: "#c98a12",
+    label: "Estação da China",
+    symbol: '<path d="M12 4v16M7 12h10M9.5 9.5h5v5h-5zM3 9.5h4v5H3zM17 9.5h4v5h-4z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>'
+  },
+  hubble: {
+    color: "#3f6fd6",
+    label: "Hubble",
+    symbol: '<path d="M9 5h6v13H9zM9 5l6-2v2M4 8h3v8H4zM17 8h3v8h-3zM7 12h2M15 12h2M9 14h6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>'
+  }
+};
+
 export const CAMERA = {
   color: "#24c9a0",
   symbol:
@@ -89,9 +104,11 @@ export const POINTS = {
   person: { color: "#e07a12", symbol: '<circle cx="12" cy="8" r="4" fill="#fff"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0z" fill="#fff"/>' },
   meteor: { color: "#6a3fd0", symbol: `<circle cx="8.5" cy="15.5" r="4.5" fill="#fff"/>${drawn("M13 10l7-7M15.5 14l4-4M10 8.5l4-4")}` },
   party: { color: "#c9820a", symbol: CLINK },
+  rocket: { color: "#e2572b", symbol: `${drawn("M12 3c3 2.5 4 6 4 9.5V16H8v-3.5C8 9 9 5.5 12 3zM8 12l-3 4v2h3M16 12l3 4v2h-3M12 18.5V21")}<circle cx="12" cy="9.5" r="1.5" fill="#fff"/>` },
+  antenna: { color: "#2f7fb8", symbol: drawn("M4.5 9.5a8 8 0 0 0 10 10zM9.5 14.5L14 10M13 5a6 6 0 0 1 6 6M13.5 9.5h.1M8 18l-2 3h7") },
   waiting: { color: "#59658c", symbol: drawn("M12 7v5l3.5 2M12 3.5a8.5 8.5 0 1 0 .01 0") },
-  wet: { color: "#1f78d1", symbol: '<path d="M12 3.5s6.5 7 6.5 11.200a6.5 6.5 0 0 1-13 0C5.5 10.5 12 3.5 12 3.5z" fill="#fff"/>' },
-  dry: { color: "#d99400", symbol: `<circle cx="12" cy="12" r="4.5" fill="#fff"/>${drawn("M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.5 5.5l1.300 1.300M17.200 17.200l1.300 1.300M18.5 5.5l-1.300 1.300M6.800 17.200l-1.300 1.300")}` }
+  wet: { color: "#1f78d1", symbol: '<path d="M12 3.5s6.5 7 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 10.5 12 3.5 12 3.5z" fill="#fff"/>' },
+  dry: { color: "#d99400", symbol: `<circle cx="12" cy="12" r="4.5" fill="#fff"/>${drawn("M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.5 5.5l1.3 1.3M17.2 17.2l1.3 1.3M18.5 5.5l-1.3 1.3M6.8 17.2l-1.3 1.3")}` }
 };
 export type PointKind = keyof typeof POINTS;
 
@@ -147,6 +164,9 @@ export class WorldMap {
   private readonly stationTimer: number;
   private aurora?: Aurora;
   private station: StationPoint[] = [];
+  private crafts?: Orbits;
+  /** De quem é a linha da próxima volta. */
+  private followed: CraftId | typeof STATION_ID = STATION_ID;
   private film?: Film;
   private filmFrame = 0;
   private filmPainted = false;
@@ -590,8 +610,20 @@ export class WorldMap {
     this.flyToPlace(longitude, latitude, padding, Math.min(Math.max(this.map.getZoom(), 9), 14));
   }
 
-  flyToStation(padding: Padding): void {
-    const point = stationAt(this.station, Date.now());
+  /** Em Espaço, mais naves andam junto com a Estação. */
+  setCrafts(crafts?: Orbits, followed?: string): void {
+    this.crafts = crafts;
+    this.followed = followed === "tiangong" || followed === "hubble" ? followed : STATION_ID;
+    this.paintStation();
+    this.paintLap();
+  }
+
+  private trackOf(id: string): StationPoint[] {
+    return (id === STATION_ID ? this.station : this.crafts?.[id as CraftId]) ?? [];
+  }
+
+  flyToStation(padding: Padding, id: string = STATION_ID): void {
+    const point = stationAt(this.trackOf(id), Date.now());
     if (!point) return;
     this.map.flyTo({
       center: [point.longitude, point.latitude],
@@ -810,9 +842,7 @@ export class WorldMap {
   private paintSky(): void {
     if (!this.ready) return;
     this.paintStation();
-    this.source("station-path")?.setData(
-      collection([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: nextLap(this.station, Date.now()) } }])
-    );
+    this.paintLap();
 
     const existing = this.map.getSource<ImageSource>("aurora");
     if (!this.aurora) {
@@ -876,17 +906,22 @@ export class WorldMap {
 
   private paintStation(): void {
     if (!this.ready) return;
-    const now = stationAt(this.station, Date.now());
+    const names: Array<[string, string]> = [[STATION_ID, "Estação Espacial"], ...(this.crafts ? Object.entries(CRAFTS).map(([id, { label }]): [string, string] => [id, label]) : [])];
     this.source("station")?.setData(
-      now
-        ? collection([
-            {
-              type: "Feature",
-              properties: { id: STATION_ID, importance: 30 },
-              geometry: { type: "Point", coordinates: [now.longitude, now.latitude] }
-            }
-          ])
-        : EMPTY
+      collection(
+        names.flatMap(([id, label]): Feature[] => {
+          const now = stationAt(this.trackOf(id), Date.now());
+          // Com três no globo, o nome diz qual é qual mesmo de longe.
+          return now ? [{ type: "Feature", properties: { id, label, far: this.crafts ? label : "", importance: 30 }, geometry: { type: "Point", coordinates: [now.longitude, now.latitude] } }] : [];
+        })
+      )
+    );
+  }
+
+  private paintLap(): void {
+    if (!this.ready) return;
+    this.source("station-path")?.setData(
+      collection([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: nextLap(this.trackOf(this.followed), Date.now()) } }])
     );
   }
 
@@ -895,7 +930,7 @@ export class WorldMap {
       ...(["storm", "volcano", "fire", "flood", "drought", "tsunami"] as const).map((kind): [string, string, string] => [kind, KINDS[kind].color, KINDS[kind].symbol]),
       ...([1, 2, 3] as AlertLevel[]).map((level): [string, string, string] => [`alert-${level}`, ALERT_COLORS[level], KINDS.alert.symbol.replaceAll("currentColor", level === 3 ? "#fff" : "#2b1800")]),
       ...[4, 4.5, 5, 6].map(quakeColor).map((color): [string, string, string] => [`quake-${color}`, color, ""]),
-      ...Object.entries({ station: STATION, camera: CAMERA, tv: TV, ...POINTS }).map(([kind, { color, symbol }]): [string, string, string] => [kind, color, symbol])
+      ...Object.entries({ station: STATION, ...CRAFTS, camera: CAMERA, tv: TV, ...POINTS }).map(([kind, { color, symbol }]): [string, string, string] => [kind, color, symbol])
     ];
     await Promise.all(
       orbs.map(async ([name, color, symbol]) => {

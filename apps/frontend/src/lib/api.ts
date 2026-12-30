@@ -6,6 +6,7 @@ import { RadioStation } from "./radios";
 import { WorldHistory } from "./history";
 import { DisasterShape } from "./shapes";
 import { Place } from "./sphere";
+import { AntennaSite, Crew, EarthPhoto, Launch, Orbits } from "./space";
 import { AlertsResponse, City, Forecast, SkySnapshot, StationPass, WorldSnapshot } from "./types";
 import { Beach } from "./sea";
 import { WindField } from "./wind";
@@ -51,6 +52,7 @@ export interface PushSubscriptionBody {
   rain: boolean;
   alerts: boolean;
   waves: boolean;
+  launches: string[];
 }
 
 async function send(path: string, method: "PUT" | "POST", body: unknown): Promise<Response> {
@@ -104,6 +106,16 @@ export const fetchHistory = (signal?: AbortSignal) => get<WorldHistory>("/world/
 export const fetchBuoys = (signal?: AbortSignal) => get<Buoy[]>("/planet/buoys", {}, signal);
 
 export const fetchSpace = (signal?: AbortSignal) => get<SpaceRocks>("/planet/space", {}, signal);
+
+export const fetchLaunches = (signal?: AbortSignal) => get<Launch[]>("/space/launches", {}, signal);
+
+export const fetchCrews = (signal?: AbortSignal) => get<Crew[]>("/space/crews", {}, signal);
+
+export const fetchOrbits = (signal?: AbortSignal) => get<Orbits>("/space/orbits", {}, signal);
+
+export const fetchEarth = (signal?: AbortSignal) => get<EarthPhoto[]>("/space/earth", {}, signal);
+
+export const fetchAntennas = (signal?: AbortSignal) => get<AntennaSite[]>("/space/antennas", {}, signal);
 
 export const fetchCuriosity = (country: string, signal?: AbortSignal) => get<Curiosity>("/planet/curiosity", { country }, signal);
 

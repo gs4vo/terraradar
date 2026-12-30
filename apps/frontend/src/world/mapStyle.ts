@@ -468,10 +468,10 @@ export function mapStyle(projection: "globe" | "mercator"): StyleSpecification {
         type: "symbol",
         source: "station",
         layout: {
-          "icon-image": "station",
+          "icon-image": ["get", "id"],
           "icon-size": 0.95,
           "icon-allow-overlap": true,
-          "text-field": ["step", ["zoom"], "", 2, "Estação Espacial"],
+          "text-field": ["step", ["zoom"], ["get", "far"], 2, ["get", "label"]],
           "text-font": BOLD,
           "text-size": 12.5,
           "text-anchor": "top",

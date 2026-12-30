@@ -8,7 +8,7 @@ const names = (cities: NewYearCity[]) => cities.map(({ name }) => name).join(", 
 const idOf = ({ name }: NewYearCity) => `party-${name}`;
 const PARTYING = 30 * 60_000;
 
-interface Props extends Omit<LiveProps, "picked" | "onPick"> {
+interface Props extends Omit<LiveProps, "picked" | "onPick" | "onTurn"> {
   year: number;
   picked?: string;
   onVisit: (place: NewYearCity) => void;

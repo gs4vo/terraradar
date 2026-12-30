@@ -8,9 +8,11 @@ import { AlertsService } from "../alerts/alerts.service";
 import { AlertWithArea } from "../alerts/alerts.types";
 import { ForecastService } from "../forecast/forecast.service";
 import { Forecast } from "../forecast/forecast.types";
+import { Launch } from "../space/launches";
+import { SpaceService } from "../space/space.service";
 import { WorldService } from "../world/world.service";
 import { WorldEvent } from "../world/world.types";
-import { Message, rainMessage, waveMessage } from "./messages";
+import { launchMessage, Message, rainMessage, waveMessage } from "./messages";
 import { isPushEndpoint, NotificationsService } from "./notifications.service";
 import { SubscriptionsStore } from "./subscriptions.store";
 
@@ -62,22 +64,25 @@ async function setup() {
   const store = new SubscriptionsStore(config);
   const alerts: AlertWithArea[] = [];
   const quakes: WorldEvent[] = [];
+  const launches: Launch[] = [];
   const service = new Recorder(
     store,
     { getForecast: async () => forecast({ 16: 80 }) } as unknown as ForecastService,
     { all: () => ({ updatedAt: null, alerts }) } as unknown as AlertsService,
     { quakes: () => quakes } as unknown as WorldService,
+    { getLaunches: async () => launches } as unknown as SpaceService,
     config
   );
-  const subscribe = () =>
+  const subscribe = (more: { launches?: string[] } = {}) =>
     service.subscribe({
       endpoint: "https://fcm.googleapis.com/fcm/send/abc",
       keys: { p256dh: "p", auth: "a" },
       city: { name: "Toledo", latitude: -24.713, longitude: -53.743 },
       rain: true,
-      alerts: true
+      alerts: true,
+      ...more
     });
-  return { dir, config, store, alerts, quakes, service, subscribe };
+  return { dir, config, store, alerts, quakes, launches, service, subscribe };
 }
 
 test("chuva é avisada uma vez por dia, de manhã, e tenta de novo se o envio falhar", async () => {
@@ -149,4 +154,49 @@ test("cada terremoto é avisado uma vez, e só a quem pediu", async () => {
   await service.check(now);
   await service.check(now + 300_000);
   assert.equal(service.sent.filter(({ tag }) => tag === "ondas").length, 1);
+});
+
+const falcon = (change: Partial<Launch> = {}): Launch => ({
+  id: "f9", rocket: "Falcon 9", mission: "Starlink", about: "", company: "SpaceX", place: "Cabo Canaveral, Flórida", latitude: 28.5, longitude: -80.6,
+  time: "2026-12-24T18:00:00.000Z", precision: "time", status: "go", ...change
+});
+
+test("o foguete é avisado perto da hora, e o adiamento só quando já está próximo", () => {
+  const reminder = { id: "f9", time: "2026-12-24T18:00:00.000Z" };
+  const at = (time: string) => Date.parse(time);
+  assert.equal(launchMessage(reminder, falcon(), at("2026-12-24T17:30:00Z"), BRASILIA).message, undefined);
+  const soon = launchMessage(reminder, falcon(), at("2026-12-24T17:48:00Z"), BRASILIA);
+  assert.equal(soon.message?.title, "O foguete sobe em 12 minutos");
+  assert.equal(soon.message?.url, "/mundo?foguete=f9");
+  assert.equal(launchMessage(soon.reminder!, falcon(), at("2026-12-24T17:53:00Z"), BRASILIA).message, undefined);
+
+  const late = launchMessage(soon.reminder!, falcon({ time: "2026-12-25T18:30:00.000Z" }), at("2026-12-24T17:55:00Z"), BRASILIA);
+  assert.match(late.message!.body, /Agora é dia 25\/12, às 15h30/);
+  assert.equal(late.reminder?.told, false);
+  const far = launchMessage({ id: "f9", time: "2027-01-20T18:00:00.000Z" }, falcon({ time: "2027-01-22T18:00:00.000Z" }), at("2026-12-24T17:55:00Z"), BRASILIA);
+  assert.equal(far.message, undefined);
+  assert.equal(far.reminder?.time, "2027-01-22T18:00:00.000Z");
+
+  assert.equal(launchMessage(reminder, falcon({ status: "hold" }), at("2026-12-24T17:50:00Z"), BRASILIA).message, undefined);
+  assert.equal(launchMessage(reminder, falcon({ precision: "hour" }), at("2026-12-24T17:50:00Z"), BRASILIA).message, undefined);
+  assert.deepEqual(launchMessage(reminder, falcon({ status: "success" }), at("2026-12-24T18:20:00Z"), BRASILIA), {});
+  assert.equal(launchMessage(reminder, undefined, at("2026-12-27T18:20:00Z"), BRASILIA).reminder, undefined);
+});
+
+test("o lembrete de foguete fica guardado, sai uma vez, e um app antigo não o apaga", async () => {
+  const { service, subscribe, store, launches } = await setup();
+  launches.push(falcon());
+  await subscribe({ launches: ["f9"] });
+  await subscribe();
+  assert.deepEqual(store.all()[0]?.launches?.map(({ id }) => id), ["f9"]);
+  service.sent = [];
+  const rockets = () => service.sent.filter(({ tag }) => tag.startsWith("foguete"));
+  service.works = false;
+  await service.check(Date.parse("2026-12-24T17:46:00Z"));
+  service.works = true;
+  await service.check(Date.parse("2026-12-24T17:50:00Z"));
+  await service.check(Date.parse("2026-12-24T17:55:00Z"));
+  assert.equal(rockets().length, 1);
+  await subscribe({ launches: [] });
+  assert.deepEqual(store.all()[0]?.launches, []);
 });

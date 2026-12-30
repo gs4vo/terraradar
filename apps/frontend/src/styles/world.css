@@ -1787,3 +1787,225 @@
 .stories .story {
   background: none;
 }
+
+/* Espaço */
+/* Com o ícone na frente, o texto fica encostado nele. */
+.event-title:has(> .badge:first-child) {
+  grid-template-columns: auto 1fr;
+}
+/* As capas destas câmeras têm letreiro: o nome fica fora da imagem. Na faixa, vem antes dela, para o menu do celular não cobrir. */
+.captioned :is(.shot, .mini) {
+  aspect-ratio: auto;
+  height: 100%;
+  background: var(--soft);
+}
+.captioned :is(.shot, .mini) img {
+  position: static;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.captioned :is(.shot, .mini)::after {
+  content: none;
+}
+.captioned :is(.shot, .mini) span {
+  position: static;
+  display: block;
+  padding: 10px 13px 12px;
+}
+.captioned .shot {
+  display: flex;
+  flex-direction: column;
+}
+.captioned .shot span {
+  order: -1;
+  padding: 13px 16px 12px;
+  font-size: 19px;
+}
+.captioned .shot em {
+  position: static;
+  padding: 11px 12px;
+}
+.picture-grid + p {
+  margin-top: 16px;
+}
+.captioned .mini small {
+  white-space: normal;
+}
+.space-tabs + p {
+  margin-top: 10px;
+  line-height: 1.45;
+}
+.next-launch {
+  margin-top: 8px;
+}
+.launch-hero {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 10px 0 6px;
+  padding: 18px;
+  border-radius: 22px;
+  background: linear-gradient(150deg, #6b2a1c, #2a1838 75%);
+  text-align: left;
+  line-height: 1.35;
+}
+.launch-hero > b {
+  font-size: 26px;
+  line-height: 1.15;
+}
+.launch-hero small {
+  font-size: 14px;
+  color: #eadfe6;
+}
+.countdown {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+.countdown span {
+  flex: 1;
+  max-width: 96px;
+  padding: 9px 4px;
+  border-radius: 14px;
+  background: #ffffff1f;
+  font-size: 14px;
+  text-align: center;
+}
+.countdown b {
+  display: block;
+  font-size: 27px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.launch-status {
+  font-weight: 600;
+}
+.event-detail .wide-button + .note {
+  margin: 8px 0 18px;
+}
+.wide-button[aria-pressed="true"],
+.mini[aria-pressed="true"] {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.crew-total {
+  margin-top: 10px;
+  font-size: 17px;
+}
+.crew-total b {
+  font-size: 40px;
+  line-height: 1;
+  vertical-align: -3px;
+}
+.crew {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px 12px;
+}
+.crew li {
+  min-width: 0;
+  text-align: center;
+}
+.crew i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 8px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(140deg, hsl(var(--a) 45% 34%), hsl(var(--b) 50% 15%));
+  font-size: 28px;
+  font-style: normal;
+  font-weight: 700;
+}
+.crew img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.crew b {
+  display: block;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.crew small {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--muted);
+}
+.whole-earth figure {
+  margin: 10px 0 0;
+}
+.whole-earth img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 22px;
+  background: #000 center / cover;
+}
+.whole-earth figcaption {
+  margin-top: 10px;
+  font-weight: 600;
+}
+.whole-earth figcaption::first-letter {
+  text-transform: uppercase;
+}
+.whole-earth input {
+  width: 100%;
+  height: 44px;
+  accent-color: #fff;
+}
+.whole-earth > p {
+  line-height: 1.45;
+}
+.antenna-site {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  margin-top: 22px;
+  text-align: left;
+}
+.antenna-site small {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+.talks li {
+  position: relative;
+  padding: 11px 0 11px 20px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.35;
+}
+.talks li::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.talks [data-on]::before {
+  background: #35d07f;
+  animation: blink 1.6s infinite;
+}
+.talks :is(b, span, small) {
+  display: block;
+}
+.talks span {
+  font-size: 15px;
+}
+.talks small {
+  font-size: 14px;
+  color: var(--muted);
+}

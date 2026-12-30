@@ -77,6 +77,10 @@ Outros comandos: `status`, `logs`, `restart`, `stop` e `doctor`. Rode `./deploy-
 | Câmeras do mundo inteiro | [Windy Webcams](https://api.windy.com/webcams): a chave grátis já vem no código; `WINDY_API_KEY` troca por outra |
 | Fotos e medições das boias no oceano | [NOAA NDBC](https://www.ndbc.noaa.gov/) |
 | Asteroides e meteoros | [NASA JPL](https://ssd-api.jpl.nasa.gov/) |
+| Lançamentos de foguetes e astronautas | [Launch Library](https://thespacedevs.com/llapi), do The Space Devs (grátis até 15 pedidos por hora) |
+| Órbita da estação chinesa e do Hubble | [CelesTrak](https://celestrak.org/) |
+| Foto da Terra inteira | [NASA EPIC](https://epic.gsfc.nasa.gov/), na nave DSCOVR |
+| Antenas que falam com as naves | [NASA Deep Space Network](https://eyes.nasa.gov/dsn/dsn.html) |
 | O mais lido em cada país | [Wikipédia e Wikimedia](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) |
 | Sismógrafos ao vivo | [GEOFON](https://geofon.gfz.de/) (precisa de saída TCP na porta 18000) e [EarthScope](https://www.earthscope.org/) |
 | O que as rádios estão tocando | O próprio sinal de cada rádio |

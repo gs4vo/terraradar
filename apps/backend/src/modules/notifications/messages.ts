@@ -1,5 +1,7 @@
 import { WeatherAlert } from "../alerts/alerts.types";
 import { Forecast } from "../forecast/forecast.types";
+import { Launch } from "../space/launches";
+import { LaunchReminder } from "./subscriptions.store";
 import { WorldEvent } from "../world/world.types";
 
 export interface Message {
@@ -95,4 +97,44 @@ export function waveMessage(city: { name: string; latitude: number; longitude: n
     url: "/mundo",
     quake: quake.id
   };
+}
+
+/** O servidor confere de 5 em 5 minutos: o aviso sai entre 10 e 15 minutos antes. */
+const LAUNCH_SOON = 15;
+/** Uma mudança menor que isto a contagem na tela já mostra. */
+const LAUNCH_MOVED = 30;
+/** Longe da data os horários mudam muito, e ninguém está esperando ainda. */
+const LAUNCH_NEAR = 36 * 60;
+
+const launchUrl = (id: string) => `/mundo?foguete=${id}`;
+
+/** O que dizer sobre um foguete lembrado, e como o lembrete fica depois. Sem lembrete, acabou. */
+export function launchMessage(
+  reminder: LaunchReminder,
+  launch: Launch | undefined,
+  now: number,
+  utcOffsetSeconds: number
+): { message?: Message; reminder?: LaunchReminder } {
+  if (!launch) return { reminder: reminder.time && now - Date.parse(reminder.time) < 2 * 86_400_000 ? reminder : undefined };
+  if (["flying", "success", "failure"].includes(launch.status)) return {};
+  const time = Date.parse(launch.time);
+  const minutes = Math.round((time - now) / 60_000);
+  const before = reminder.time ? Date.parse(reminder.time) : time;
+  const moved = Math.abs(time - before) / 60_000 >= LAUNCH_MOVED;
+  const next: LaunchReminder = { id: reminder.id, time: moved || !reminder.time ? launch.time : reminder.time, told: moved ? false : reminder.told };
+  const name = `${launch.rocket}${launch.mission ? ` (${launch.mission})` : ""}`;
+
+  if (launch.precision === "time" && launch.status !== "hold" && !next.told && minutes > 0 && minutes <= LAUNCH_SOON) {
+    return {
+      message: { title: `O foguete sobe em ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`, body: `${name}, de ${launch.place}. Toque para assistir.`, tag: `foguete-${launch.id}`, url: launchUrl(launch.id) },
+      reminder: { ...next, told: true }
+    };
+  }
+  if (moved && Math.min(before, time) - now < LAUNCH_NEAR * 60_000) {
+    const local = localTime(time, utcOffsetSeconds);
+    const day = `dia ${Number(local.slice(8, 10))}/${Number(local.slice(5, 7))}`;
+    const when = launch.precision === "time" ? `Agora é ${day}, às ${Number(local.slice(11, 13))}h${local.slice(14, 16)}.` : "O novo horário ainda não foi marcado.";
+    return { message: { title: "O lançamento mudou de horário", body: `${name}. ${when} Avisamos de novo na hora.`, tag: `foguete-${launch.id}`, url: launchUrl(launch.id) }, reminder: next };
+  }
+  return { reminder: next };
 }

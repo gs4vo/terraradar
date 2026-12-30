@@ -16,6 +16,7 @@ import { NotificationsModule } from "./modules/notifications/notifications.modul
 import { PeopleModule } from "./modules/people/people.module";
 import { PlanetModule } from "./modules/planet/planet.module";
 import { RadiosModule } from "./modules/radios/radios.module";
+import { SpaceModule } from "./modules/space/space.module";
 import { WorldModule } from "./modules/world/world.module";
 
 @Module({
@@ -36,6 +37,7 @@ import { WorldModule } from "./modules/world/world.module";
     RadiosModule,
     LightningModule,
     PlanetModule,
+    SpaceModule,
     GroundModule,
     PeopleModule,
     NewsModule,

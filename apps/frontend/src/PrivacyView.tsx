@@ -35,7 +35,7 @@ export default function PrivacyView() {
       </p>
       <h2>Notificações</h2>
       <p>
-        Só existem se você ligar. Nesse caso, o servidor guarda a cidade escolhida, o que você quer receber e o endereço
+        Só existem se você ligar. Nesse caso, o servidor guarda a cidade escolhida, o que você quer receber (até os foguetes que pediu para ver subir) e o endereço
         que o seu navegador cria para o aparelho, sem nome nem conta. As mensagens passam, criptografadas, pelo serviço
         de notificações do navegador (Google, Apple, Mozilla ou Microsoft). Ao desligar, tudo isso é apagado.
       </p>
@@ -44,7 +44,7 @@ export default function PrivacyView() {
         A previsão vem do Open-Meteo e os nomes de lugares, do OpenStreetMap: eles recebem o ponto aproximado pelo nosso
         servidor, sem saber quem pediu. Na tela Mundo, seu navegador baixa o mapa direto do OpenFreeMap, que vê seu
         endereço de internet, como qualquer site que você visita. O mesmo vale para o RainViewer, se você ligar o radar de
-        chuva, para a NASA, ao ver as nuvens ou o mar ou ao aproximar o globo, para o YouTube e a Windy, ao abrir as câmeras, e para a NOAA, se abrir a foto de uma boia. Ao ouvir uma rádio ou ver um canal de TV, o som e a imagem vêm direto do endereço deles. Nenhum deles é
+        chuva, para a NASA, ao ver as nuvens ou o mar ou ao aproximar o globo, para o YouTube e a Windy, ao abrir as câmeras, e para a NOAA, se abrir a foto de uma boia. Em Espaço, a foto da Terra inteira vem da NASA e as dos astronautas, do The Space Devs. Ao ouvir uma rádio ou ver um canal de TV, o som e a imagem vêm direto do endereço deles. Nenhum deles é
         carregado antes disso.
       </p>
       <p>

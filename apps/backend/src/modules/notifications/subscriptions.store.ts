@@ -4,6 +4,14 @@ import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { generateVAPIDKeys } from "web-push";
 
+/** Um foguete que a pessoa quer ver subir. */
+export interface LaunchReminder {
+  id: string;
+  /** O horário da última vez em que olhamos, para notar um adiamento. */
+  time?: string;
+  told?: boolean;
+}
+
 export interface Subscription {
   /** Endereço que o navegador criou para este aparelho. */
   endpoint: string;
@@ -15,6 +23,7 @@ export interface Subscription {
   waves?: boolean;
   /** Último terremoto avisado. */
   lastWave?: string;
+  launches?: LaunchReminder[];
   /** Dia (no relógio da cidade) em que a chuva já foi conferida. */
   rainCheckedOn?: string;
   /** Avisos do INMET que esta pessoa já recebeu ou viu ao se inscrever. */

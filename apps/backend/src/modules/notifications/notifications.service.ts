@@ -5,7 +5,9 @@ import { alertsAt, AlertsService } from "../alerts/alerts.service";
 import { ForecastService } from "../forecast/forecast.service";
 import { WorldEvent } from "../world/world.types";
 import { WorldService } from "../world/world.service";
-import { alertMessage, localTime, Message, rainMessage, waveMessage } from "./messages";
+import { Launch } from "../space/launches";
+import { SpaceService } from "../space/space.service";
+import { alertMessage, launchMessage, localTime, Message, rainMessage, waveMessage } from "./messages";
 import { SubscriptionDto } from "./notifications.dto";
 import { Subscription, SubscriptionsStore } from "./subscriptions.store";
 
@@ -51,6 +53,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     private readonly forecasts: ForecastService,
     private readonly inmet: AlertsService,
     private readonly world: WorldService,
+    private readonly space: SpaceService,
     config: ConfigService
   ) {
     const site = config.get<string>("CORS_ORIGIN")?.split(",")[0]?.trim();
@@ -71,7 +74,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     return this.store.getKeys().publicKey;
   }
 
-  async subscribe({ endpoint, keys, city, rain, alerts, waves }: SubscriptionDto): Promise<void> {
+  async subscribe({ endpoint, keys, city, rain, alerts, waves, launches }: SubscriptionDto): Promise<void> {
     if (!isPushEndpoint(endpoint)) throw new BadRequestException("Serviço de notificação desconhecido");
     await this.ready();
     const known = this.store.get(endpoint);
@@ -89,6 +92,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       alerts,
       waves,
       lastWave: known?.lastWave,
+      // Um app ainda não atualizado não manda a lista: a que já existe continua valendo.
+      launches: launches ? launches.map((id) => known?.launches?.find((reminder) => reminder.id === id) ?? { id }) : known?.launches,
       rainCheckedOn: sameCity ? known?.rainCheckedOn : undefined,
       // O que vale agora já está na tela de quem se inscreve: só os próximos viram notificação.
       seenAlerts: sameCity && known?.alerts ? known.seenAlerts : this.alertsFor(place).map((alert) => alert.id)
@@ -96,8 +101,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     await this.store.put(subscription);
 
     if (!known) {
-      const what = [rain && "quando for chover", alerts && "em caso de perigo", waves && "quando um terremoto passar"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " e $1");
-      await this.send(subscription, { title: "Notificações ligadas", body: `Você será avisado ${what} em ${place.name}.`, tag: "inicio" }, HOUR_SECONDS);
+      const what = [rain && "quando for chover", alerts && "em caso de perigo", waves && "quando um terremoto passar", launches?.length && "quando o foguete for subir"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " e $1");
+      await this.send(subscription, { title: "Notificações ligadas", body: `Você será avisado ${what}${rain || alerts || waves ? ` em ${place.name}` : ""}.`, tag: "inicio" }, HOUR_SECONDS);
     }
   }
 
@@ -114,9 +119,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       await this.store.load();
       let changed = false;
       const quakes = this.world.quakes();
+      const launches = this.store.all().some((subscription) => subscription.launches?.length) ? await this.space.getLaunches().catch(() => undefined) : undefined;
       for (const subscription of this.store.all()) {
         try {
-          changed = (await this.checkOne(subscription, quakes, now)) || changed;
+          changed = (await this.checkOne(subscription, quakes, launches, now)) || changed;
         } catch (error) {
           this.logger.warn(`Notificação adiada: ${error instanceof Error ? error.message : String(error)}`);
         }
@@ -129,9 +135,11 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async checkOne(subscription: Subscription, quakes: WorldEvent[], now: number): Promise<boolean> {
+  private async checkOne(subscription: Subscription, quakes: WorldEvent[], launches: Launch[] | undefined, now: number): Promise<boolean> {
     const { city } = subscription;
     let changed = false;
+
+    if (launches && subscription.launches?.length) changed = await this.checkLaunches(subscription, launches, now);
 
     if (subscription.alerts) {
       // Fora do Brasil não há avisos do INMET, e nada disto roda.
@@ -177,6 +185,24 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       }
     }
     return changed;
+  }
+
+  private async checkLaunches(subscription: Subscription, launches: Launch[], now: number): Promise<boolean> {
+    const { city } = subscription;
+    const before = JSON.stringify(subscription.launches);
+    const kept: NonNullable<Subscription["launches"]> = [];
+    for (const reminder of subscription.launches ?? []) {
+      const launch = launches.find(({ id }) => id === reminder.id);
+      // Só um adiamento mostra hora, e para isso basta o fuso aproximado se a previsão não responder.
+      const offset = launch && reminder.time && launch.time !== reminder.time ? await this.forecasts.getForecast(city.latitude, city.longitude).then(({ utcOffsetSeconds }) => utcOffsetSeconds, () => Math.round(city.longitude / 15) * HOUR_SECONDS) : 0;
+      const result = launchMessage(reminder, launch, now, offset);
+      // Se o envio falhar, fica como estava e tenta de novo na próxima volta.
+      const sent = !result.message || (await this.send(subscription, result.message, 15 * 60));
+      const next = sent ? result.reminder : reminder;
+      if (next) kept.push(next);
+    }
+    subscription.launches = kept;
+    return JSON.stringify(kept) !== before;
   }
 
   private alertsFor(city: Subscription["city"], now = Date.now()) {

@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react";
-import { bestFirst, Camera, featured, looksDark, sunNow } from "../lib/cameras";
+import { bestFirst, Camera, featured, likesNight, looksDark, sunNow } from "../lib/cameras";
 import { toneOf } from "../lib/tones";
 import { ago } from "../lib/worldEvents";
 import { BackButton } from "./BackButton";
@@ -108,7 +108,8 @@ export function CameraDetail({ camera, now, backLabel = "Todas as câmeras", onB
       {!camera.live && (
         <p>Esta câmera manda fotos em sequência, e não vídeo.{camera.updatedAt && ` Última foto ${ago(camera.updatedAt, now)}.`}</p>
       )}
-      {looksDark(camera, now) && camera.kind !== "aurora" && <p>É noite lá agora: a imagem pode estar escura.</p>}
+      {looksDark(camera, now) && !likesNight(camera) && <p>É noite lá agora: a imagem pode estar escura.</p>}
+      {camera.night && !looksDark(camera, now) && <p>É dia lá agora. Volte quando for noite no Havaí, da madrugada ao começo da tarde no Brasil, para ver as estrelas.</p>}
       <a href={camera.url} target="_blank" rel="noopener noreferrer">
         Ver na fonte ({camera.credit})
       </a>

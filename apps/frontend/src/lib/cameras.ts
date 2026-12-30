@@ -20,8 +20,12 @@ export interface Camera {
   updatedAt?: string;
   /** Uma foto pequena, para reconhecer o lugar antes de abrir. */
   photo?: string;
+  /** Presa na Estação Espacial: não fica parada em um lugar. */
+  orbit?: boolean;
+  /** Mostra o céu: fica melhor no escuro. */
+  night?: boolean;
   /** Desenho no mapa, quando não é uma câmera. */
-  icon?: "tv" | "buoy" | "ground" | "shaking" | "person" | "meteor" | "party" | "waiting" | "wet" | "dry";
+  icon?: "tv" | "buoy" | "ground" | "shaking" | "person" | "meteor" | "party" | "waiting" | "wet" | "dry" | "rocket" | "antenna";
 }
 
 export type CameraFilter = "all" | "sun" | "BR" | CameraKind;
@@ -42,28 +46,35 @@ export const CAMERA_FILTERS: Array<[CameraFilter, string]> = [
 /** Os filtros que a Windy também sabe separar. */
 export const WINDY_GROUPS: CameraFilter[] = ["all", "sun", "BR", "beach", "city", "nature"];
 
-/** Esta não fica parada em um lugar: segue a Estação Espacial. */
+/** A da Estação Espacial que aparece junto com as câmeras da Terra. */
 export const STATION_CAMERA = "iss";
 
-/**
- * Só transmissões que o próprio dono publica e deixa mostrar em outros sites.
- * `npm run cameras` confere se continuam no ar.
- */
-export const CAMERAS: Camera[] = list.map(({ video, channel, kind, ...camera }) => ({
-  ...camera,
-  kind: kind as CameraKind,
-  live: true,
-  photo: video && `https://i.ytimg.com/vi/${video}/mqdefault.jpg`,
-  player: `https://www.youtube-nocookie.com/embed/${video ?? "live_stream"}?${new URLSearchParams({
+export const youtubePlayer = (video?: string, channel = "") =>
+  `https://www.youtube-nocookie.com/embed/${video ?? "live_stream"}?${new URLSearchParams({
     ...(video ? {} : { channel }),
     autoplay: "1",
     mute: "1",
     playsinline: "1",
     rel: "0",
     enablejsapi: "1"
-  })}`,
+  })}`;
+
+/**
+ * Só transmissões que o próprio dono publica e deixa mostrar em outros sites.
+ * `npm run cameras` confere se continuam no ar.
+ */
+const ALL: Camera[] = list.map(({ video, channel, kind, ...camera }) => ({
+  ...camera,
+  kind: kind as CameraKind,
+  live: true,
+  photo: video && `https://i.ytimg.com/vi/${video}/mqdefault.jpg`,
+  player: youtubePlayer(video, channel),
   url: video ? `https://www.youtube.com/watch?v=${video}` : `https://www.youtube.com/channel/${channel}/live`
 }));
+
+/** As outras janelas da estação ficam só na ficha dela e em Espaço. */
+export const CAMERAS = ALL.filter(({ id, orbit }) => !orbit || id === STATION_CAMERA);
+export const STATION_CAMERAS = ALL.filter(({ orbit }) => orbit);
 
 export function matches(camera: Camera, filter: CameraFilter, now: number): boolean {
   if (filter === "all") return true;
@@ -73,13 +84,15 @@ export function matches(camera: Camera, filter: CameraFilter, now: number): bool
 
 /** O sol está nascendo ou se pondo na frente desta câmera? */
 export const sunNow = (camera: Camera, now: number) =>
-  camera.id === STATION_CAMERA ? undefined : sunEvent(camera.latitude, camera.longitude, now);
+  camera.orbit ? undefined : sunEvent(camera.latitude, camera.longitude, now);
 
 /** A da estação dá a volta na Terra: o sol dela não é o do mapa. */
-export const looksDark = (camera: Camera, now: number) => camera.id !== STATION_CAMERA && isNight(camera.latitude, camera.longitude, now);
+export const looksDark = (camera: Camera, now: number) => !camera.orbit && isNight(camera.latitude, camera.longitude, now);
 
-/** Aurora só aparece no escuro; o resto fica melhor com luz do dia. */
-const worthNow = (camera: Camera, now: number) => looksDark(camera, now) === (camera.kind === "aurora");
+export const likesNight = (camera: Camera) => camera.kind === "aurora" || camera.night === true;
+
+/** Aurora e estrelas só aparecem no escuro; o resto fica melhor com luz do dia. */
+const worthNow = (camera: Camera, now: number) => looksDark(camera, now) === likesNight(camera);
 
 export const bestFirst = (cameras: Camera[], now: number) => [
   ...cameras.filter((camera) => worthNow(camera, now)),

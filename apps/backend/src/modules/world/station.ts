@@ -34,9 +34,11 @@ export const stationTrack = (orbit: StateVector[], now: number): StationPoint[] 
   orbit.filter(({ time }) => time >= now - BEFORE_MS && time <= now + AFTER_MS).map(toGround);
 
 /** O ponto da Terra que está logo abaixo. */
-export function toGround({ time, position, velocity }: StateVector): StationPoint {
+export const toGround = ({ time, position, velocity }: StateVector): StationPoint => toGroundOfDate(toDate(position, time), Math.hypot(...velocity), time);
+
+/** O mesmo, com a posição já no eixo de hoje. A velocidade é em km/s. */
+export function toGroundOfDate([x, y, z]: Vector, speed: number, time: number): StationPoint {
   const days = time / 86_400_000 + 2440587.5 - 2451545;
-  const [x, y, z] = toDate(position, time);
   const radius = Math.hypot(x, y, z);
   const greenwich = 280.46061837 + 360.98564736629 * days;
   const longitude = (((Math.atan2(y, x) / RAD - greenwich + 180) % 360) + 360) % 360 - 180;
@@ -48,7 +50,7 @@ export function toGround({ time, position, velocity }: StateVector): StationPoin
     longitude: Number(longitude.toFixed(3)),
     latitude: Number((latitude / RAD).toFixed(3)),
     altitudeKm: Math.round(radius - ground),
-    speedKmh: Math.round(Math.hypot(...velocity) * 3600)
+    speedKmh: Math.round(speed * 3600)
   };
 }
 

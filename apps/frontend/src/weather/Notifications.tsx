@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { NotificationChoice, pushSupport, refreshSubscription, savedChoice, turnOff, turnOn } from "../lib/notifications";
+import { NotificationChoice, pushSupport, refreshSubscription, turnOff, turnOn, useNotifications } from "../lib/notifications";
 import { City } from "../lib/types";
 
 const inBrazil = (city: NotificationChoice["city"]) => city.countryCode === undefined || city.countryCode === "BR";
 
 export function Notifications({ city }: { city: City }) {
   const [support] = useState(pushSupport);
-  const [active, setActive] = useState(savedChoice);
+  const saved = useNotifications();
+  // Quem só pediu para ver um foguete ainda não ligou os avisos do tempo.
+  const active = saved && (saved.rain || saved.alerts || saved.waves) ? saved : undefined;
   const [draft, setDraft] = useState({ rain: true, alerts: true, waves: false });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -25,7 +27,6 @@ export function Notifications({ city }: { city: City }) {
     try {
       if (next) await turnOn(next);
       else await turnOff();
-      setActive(next);
     } catch (error) {
       setProblem((error as Error).message);
     } finally {
@@ -33,16 +34,17 @@ export function Notifications({ city }: { city: City }) {
     }
   };
 
-  const wanted = (target: NotificationChoice["city"], { rain, alerts, waves = false }: Omit<NotificationChoice, "city">): NotificationChoice | undefined => {
+  const wanted = (target: NotificationChoice["city"], { rain, alerts, waves = false }: Omit<NotificationChoice, "city">, only = false): NotificationChoice | undefined => {
     const useful = alerts && inBrazil(target);
     const { name, latitude, longitude, countryCode } = target;
-    return rain || useful || waves ? { city: { name, latitude, longitude, countryCode }, rain, alerts: useful, waves } : undefined;
+    const launches = saved?.launches;
+    return rain || useful || waves || (only && launches?.length) ? { city: { name, latitude, longitude, countryCode }, rain, alerts: useful, waves, launches } : undefined;
   };
 
   const change = (option: "rain" | "alerts" | "waves", checked: boolean) => {
     const next = { rain: choice.rain, alerts: choice.alerts, waves: choice.waves ?? false, [option]: checked };
     setDraft(next);
-    if (active) void apply(wanted(active.city, next));
+    if (active) void apply(wanted(active.city, next, true));
   };
 
   if (support === "none") return null;
@@ -89,7 +91,7 @@ export function Notifications({ city }: { city: City }) {
               </button>
             )}
             {active && (
-              <button type="button" className="pill quiet" disabled={busy} onClick={() => void apply(undefined)}>
+              <button type="button" className="pill quiet" disabled={busy} onClick={() => void apply(wanted(active.city, { rain: false, alerts: false }, true))}>
                 Desligar
               </button>
             )}

@@ -37,6 +37,11 @@ A exceção são as notificações: quem liga fica no arquivo `notifications.jso
 | `GET /api/radios/playing` | Músicas que as rádios mais ouvidas estão tocando; só pergunta às rádios enquanto alguém está olhando |
 | `GET /api/planet/buoys` | Boias da NOAA com foto recente, e o mar em volta |
 | `GET /api/planet/space` | Asteroides que passam perto nos próximos dias e meteoros que explodiram no ar |
+| `GET /api/space/launches` | Próximos lançamentos de foguetes, em português |
+| `GET /api/space/crews` | Quem está nas estações espaciais agora |
+| `GET /api/space/orbits` | Caminho da estação chinesa e do Hubble nas próximas 4 horas |
+| `GET /api/space/earth` | Fotos da Terra inteira do último dia disponível |
+| `GET /api/space/antennas` | Com quais naves as antenas da NASA falam agora |
 | `GET /api/planet/curiosity?country` | O que um país mais leu na Wikipédia |
 | `GET /api/ground`, `GET /api/ground/trace?station&since` | Sismógrafos ao vivo e o traço de um deles; só liga enquanto alguém está olhando |
 | `GET` e `PUT /api/people`, `POST /api/people/off`, `POST /api/people/wave` | Quem escolheu aparecer no globo, e os acenos |
@@ -94,7 +99,9 @@ A cena:
 - **Destaques e amontoados do globo**: regras em `lib/grouping.ts`.
 - **Praias**: a lista fica em `modules/world/sea.ts` (backend); as cores do mar, em `lib/sea.ts`.
 - **Filme de 30 dias**: o que aparece em cada momento está em `lib/history.ts`; a barra, em `world/HistoryBar.tsx`.
-- **Oceano, tremores, asteroides, pessoas e virada do ano**: uma tela para cada em `world/live/`; os textos em `lib/planet.ts`. A virada aparece sozinha de 28 de dezembro a 1º de janeiro, com as cidades de `lib/newYear.ts`.
+- **Espaço**: `world/live/Space.tsx` junta as abas, uma por arquivo na mesma pasta; as regras ficam em `lib/space.ts` e as fontes em `modules/space` (backend). As câmeras em órbita têm `"orbit": true` em `lib/cameras.json`, e as do céu, `"night": true`. Nomes de bases, tipos de missão e naves em português: `launches.ts` e `antennas.ts`.
+- **Lembrete de foguete**: guardado junto com a inscrição de notificações; quando avisar está em `launchMessage`, em `modules/notifications/messages.ts`. O aviso abre `/mundo?foguete=<id>`.
+- **Oceano, tremores, pessoas e virada do ano**: uma tela para cada em `world/live/`; os textos em `lib/planet.ts`. A virada aparece sozinha de 28 de dezembro a 1º de janeiro, com as cidades de `lib/newYear.ts`.
 - **Pessoas, acenos e respostas de chuva**: ficam só na memória do servidor (`modules/people`). Reiniciar apaga tudo, e com mais de um servidor cada um veria só os seus.
 - **Desenho ao fundo do Clima**: sorteado em `weather/useScenery.ts` entre os de `scene/scenery.ts`. Para um novo, acrescente o desenho em `scene/landscapes.ts` e o nome em `scene/scenery.ts`.
 - **Personagem**: desenho e opções em `scene/me.ts`; a tela em `weather/MeDialog.tsx`.
